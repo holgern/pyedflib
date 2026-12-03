@@ -43,6 +43,7 @@ Documentation
 -------------
 
 Documentation is available online at https://pyedflib.readthedocs.io.
+See the `examples <https://github.com/holgern/pyedflib/tree/master/examples>`_ for reading and writing EDF files.
 
 Installation
 ------------

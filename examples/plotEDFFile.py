@@ -14,8 +14,8 @@ if __name__ == "__main__":
     for i in np.arange(n):
         sigbufs[i] = f.readSignal(i)
         n_min = max(n_min, len(sigbufs[i]))
-    f._close()
-    del f
+    f.close()
+
 
     n_plot = np.min((n_min, 2000))
     sigbufs_plot = np.zeros((n, n_plot))

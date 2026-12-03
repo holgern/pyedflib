@@ -6,7 +6,7 @@ import pyedflib
 
 if __name__ == "__main__":
     f = pyedflib.data.test_generator()
-    print(f"\nlibrary version: {pyedflib.version.version}")
+    print(f"\nlibrary version: {pyedflib.__version__}")
 
     print("\ngeneral header:\n")
 
@@ -20,7 +20,7 @@ if __name__ == "__main__":
     # print(f"patient: {f.getP}")
     # print(f"recording: {f.getPatientAdditional()}")
     print(f"patientcode: {f.getPatientCode()}")
-    print(f"gender: {f.getGender()}")
+    print(f"gender: {f.getSex()}")
     print(f"birthdate: {f.getBirthdate()}")
     print(f"patient_name: {f.getPatientName()}")
     print(f"patient_additional: {f.getPatientAdditional()}")
@@ -60,5 +60,4 @@ if __name__ == "__main__":
     for i in np.arange(n):
         result += f"{buf[i]:.1f}, "
     print(result)
-    f._close()
-    del f
+    f.close()
