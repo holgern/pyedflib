@@ -36,8 +36,10 @@
 
 /* compile with options "-D_LARGEFILE64_SOURCE -D_LARGEFILE_SOURCE" */
 
+#ifdef _MSC_VER
 #pragma warning( disable : 4996 ) // ignore unsafe strncpy
 #pragma warning( disable : 4244 ) // ignore precision loss
+#endif
 
 #include "edflib.h"
 
@@ -2626,7 +2628,8 @@ static struct edfhdrblock * edflib_check_edf_file(FILE *inputfile, int *edf_erro
 	  fseeko(inputfile, 0LL, SEEK_END);
 	   if(ftello(inputfile)<(edfhdr->recordsize * edfhdr->datarecords + edfhdr->hdrsize))
 	  {
-		printf("filesize %d != %d*%d+%d ",ftello(inputfile),edfhdr->recordsize, edfhdr->datarecords, edfhdr->hdrsize);
+		printf("filesize %lld != %d*%lld+%d ", (long long)ftello(inputfile),
+                       edfhdr->recordsize, edfhdr->datarecords, edfhdr->hdrsize);
 		*edf_error = EDFLIB_FILE_ERRORS_FILESIZE;
 		free(edf_hdr);
 		free(edfhdr->edfparam);
