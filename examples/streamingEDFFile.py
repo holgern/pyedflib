@@ -36,5 +36,5 @@ if __name__ == "__main__":
     n_plot = np.min((n_min, 2000))
     sigbufs_plot = np.zeros((n, n_plot))
     offset = 0
-    ani = animation.FuncAnimation(fig, animate, interval=200)
+    ani = animation.FuncAnimation(fig, animate, interval=200, cache_frame_data=False)
     plt.show()

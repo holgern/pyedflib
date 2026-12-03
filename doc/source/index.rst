@@ -39,7 +39,7 @@ Examples
 
 The `examples directory <https://github.com/holgern/pyedflib/tree/master/examples>`_
 contains scripts for reading, plotting, and writing EDF files, including
-buffered digital writing and timed annotations.
+buffered digital writing, explicit record duration, and timed annotations.
 
 Requirements
 ------------
@@ -75,7 +75,6 @@ Contents
    contents
 
 .. _Cython: https://cython.org/
-.. _demo: https://github.com/holgern/pyedflib/tree/master/demo
 .. _GitHub: https://github.com/holgern/pyedflib
 .. _GitHub Issues: https://github.com/holgern/pyedflib/issues
 .. _Numpy: https://numpy.org/

@@ -28,7 +28,7 @@ if __name__ == "__main__":
     print(f"technician: {f.getTechnician()}")
     print(f"equipment: {f.getEquipment()}")
     print(f"recording_additional: {f.getRecordingAdditional()}")
-    print(f"datarecord duration: {f.getFileDuration():f} seconds")
+    print(f"datarecord duration: {f.getFileDuration() / f.datarecords_in_file:f} seconds")
     print(f"number of datarecords in the file: {f.datarecords_in_file}")
     print(f"number of annotations in the file: {f.annotations_in_file}")
 
