@@ -4,7 +4,7 @@ include README-edflib.md
 recursive-include pyedflib *
 # All documentation
 recursive-include doc *
-recursive-include demo *
+recursive-include examples *
 
 # Add build and testing tools
 include pytest.ini

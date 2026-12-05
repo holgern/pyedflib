@@ -34,6 +34,13 @@ A version of the format which saves all data with 24 Bit, called *BDF*, was intr
 The ``PyEDFlib`` `Python`_ toolbox is a fork of the ``python-edf`` `toolbox from Christopher Lee-Messer <https://github.com/cleemesser/python-edf/>`_.
 and uses the `EDFlib <http://www.teuniz.net/edflib/>`_ from Teunis van Beelen.
 
+Examples
+--------
+
+The `examples directory <https://github.com/holgern/pyedflib/tree/master/examples>`_
+contains scripts for reading, plotting, and writing EDF files, including
+buffered digital writing, explicit record duration, and timed annotations.
+
 Requirements
 ------------
 
@@ -68,7 +75,6 @@ Contents
    contents
 
 .. _Cython: https://cython.org/
-.. _demo: https://github.com/holgern/pyedflib/tree/master/demo
 .. _GitHub: https://github.com/holgern/pyedflib
 .. _GitHub Issues: https://github.com/holgern/pyedflib/issues
 .. _Numpy: https://numpy.org/
