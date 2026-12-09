@@ -56,9 +56,20 @@ source directory, install it with::
 This requires a C compiler and a recent version of `Cython`_, which ``pip``
 installs automatically as build dependencies.
 
-There are binary wheels which can be installed by::
+Install pyEDFlib from PyPI with::
 
     pip install pyEDFlib
+
+If PyPI has no compatible wheel for your Python version and platform, ``pip``
+can fall back to building from source. On Windows, if the build reports
+``Microsoft Visual C++ 14.0 or greater is required``, install the
+`Microsoft C++ Build Tools`_, select the **Desktop development with C++**
+workload, and retry. To check for a compatible pyEDFlib wheel without
+allowing a source build, run::
+
+    pip install --only-binary pyEDFlib pyEDFlib
+
+This command fails if PyPI does not offer a compatible pyEDFlib wheel.
 
 Users of the Anaconda_ Python distribution can directly obtain pre-built
 Windows, Intel Linux or macOS / OSX binaries from the conda-forge channel.
@@ -142,3 +153,4 @@ pyEDFlib is a free Open Source software released under the BSD 3-clause license.
 .. _BioSemi: https://www.biosemi.com/faq/file_format.htm
 .. _toolbox from Christopher Lee-Messer: https://github.com/cleemesser/python-edf
 .. _EDFlib: https://www.teuniz.net/edflib/
+.. _Microsoft C++ Build Tools: https://visualstudio.microsoft.com/visual-cpp-build-tools/
