@@ -659,8 +659,10 @@ def compare_edf(
     signals1, shead1, _ = read_edf(edf_file1, digital=True, verbose=verbose)
     signals2, shead2, _ = read_edf(edf_file2, digital=True, verbose=verbose)
 
+    assert len(signals1) == len(signals2), f"Different channel counts: {len(signals1)} and {len(signals2)}"
     for i, sigs in enumerate(zip(signals1, signals2)):
         s1, s2 = sigs
+        assert len(s1) == len(s2), f"Different sample counts for channel {i}: {len(s1)} and {len(s2)}"
         if np.array_equal(s1, s2):
             continue  # early stopping
         s1 = np.abs(s1)
