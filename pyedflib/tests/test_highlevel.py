@@ -240,6 +240,28 @@ class TestHighLevel(unittest.TestCase):
         for s1, s2 in zip(signals, signals2):
             np.testing.assert_allclose(s1, s2)
 
+    def test_compare_edf_different_channel_counts(self):
+        source = self.tmp_testfile + "_two_channels.edf"
+        target = self.tmp_testfile + "_one_channel.edf"
+        signals = np.tile(np.arange(100, dtype=np.int32), (2, 1))
+        highlevel.write_edf_quick(source, signals, sfreq=100, digital=True)
+        highlevel.write_edf_quick(target, signals[:1], sfreq=100, digital=True)
+
+        for first, second in [(source, target), (target, source)]:
+            with self.assertRaisesRegex(AssertionError, "channel count"):
+                highlevel.compare_edf(first, second)
+
+    def test_compare_edf_different_sample_counts(self):
+        source = self.tmp_testfile + "_two_samples.edf"
+        target = self.tmp_testfile + "_one_sample.edf"
+        headers = highlevel.make_signal_headers(["test"], sample_frequency=1)
+        signals = np.ones((1, 2), dtype=np.int32)
+        highlevel.write_edf(source, signals, headers, digital=True)
+        highlevel.write_edf(target, signals[:, :1], headers, digital=True)
+
+        with self.assertRaisesRegex(AssertionError, "sample count"):
+            highlevel.compare_edf(source, target)
+
     def test_assertion_dmindmax(self):
 
         # test digital and dmin wrong
