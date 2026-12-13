@@ -1173,7 +1173,7 @@ class TestEdfWriter(unittest.TestCase):
 
         # read back data with mixed sfreq and check all data is correct
         f = pyedflib.EdfReader(self.edfplus_data_file)
-        for i, (sig, fs) in enumerate(zip(data, sfreqs, strict=False)):
+        for i, (sig, fs) in enumerate(zip(data, sfreqs)):
             d = f.readSignal(i)
             np.testing.assert_almost_equal(sig, d, decimal=4)
             np.testing.assert_equal(f.getSampleFrequency(i), fs)

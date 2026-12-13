@@ -115,6 +115,7 @@ ignore = [
     "BLE001",  # Do not catch blind exception: `Exception`
     "SIM117",  # Use a single `with` statement with multiple contexts instead of nested `with` statements
     "B028",    # No explicit `stacklevel` keyword argument found
+    "B905",    # `zip()` without `strict=`; only fires for py>=3.10 targets, explicit strict=False is noise
     "DTZ001",  # `datetime.datetime()` called without a `tzinfo` argument
     "DTZ005",  # `datetime.datetime.now()` called without a `tz` argument
     "DTZ007",  # Naive datetime constructed using `datetime.datetime.strptime()` without %z

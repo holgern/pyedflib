@@ -267,7 +267,7 @@ def _calculate_record_duration(freqs, max_str_len=8, max_val=60):
 
     # G = gcd of all (nᵢ × Mᵢ)
     gcd_val = 0
-    for n, M in zip(numerators, Ms, strict=False):
+    for n, M in zip(numerators, Ms):
         gcd_val = math.gcd(gcd_val, n * M)
 
     # Edge case: if gcd_val == 0, just return 1.0 to avoid dividing by zero
@@ -1196,7 +1196,7 @@ class EdfWriter:
             if any(len(buf) > 0 for buf in self.sample_buffer):
                 data_list = [
                     np.concatenate([buf, data]) if len(buf) > 0 else data
-                    for buf, data in zip(self.sample_buffer, data_list, strict=False)
+                    for buf, data in zip(self.sample_buffer, data_list)
                 ]
 
         # Check that all channels have different physical_minimum and physical_maximum

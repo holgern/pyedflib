@@ -418,7 +418,7 @@ def read_edf(
 
         # add annotations to header
         annotations = f.readAnnotations()
-        annotations = [[s, d, a] for s, d, a in zip(*annotations, strict=False)]
+        annotations = [[s, d, a] for s, d, a in zip(*annotations)]
         header["annotations"] = annotations
 
         signals = []
@@ -506,7 +506,7 @@ def write_edf(
     header = default_header
 
     # check dmin, dmax and pmin, pmax dont exceed signal min/max
-    for sig, shead in zip(signals, signal_headers, strict=False):
+    for sig, shead in zip(signals, signal_headers):
         if "sample_rate" in shead:
             raise FutureWarning("Use of `sample_rate` is deprecated, use `sample_frequency` instead")
 
@@ -659,7 +659,7 @@ def compare_edf(
     signals1, shead1, _ = read_edf(edf_file1, digital=True, verbose=verbose)
     signals2, shead2, _ = read_edf(edf_file2, digital=True, verbose=verbose)
 
-    for i, sigs in enumerate(zip(signals1, signals2, strict=False)):
+    for i, sigs in enumerate(zip(signals1, signals2)):
         s1, s2 = sigs
         if np.array_equal(s1, s2):
             continue  # early stopping
@@ -679,7 +679,7 @@ def compare_edf(
     dmin2, dmax2 = shead2[i]["digital_min"], shead2[i]["digital_max"]
     pmin2, pmax2 = shead2[i]["physical_min"], shead2[i]["physical_max"]
 
-    for i, sigs in enumerate(zip(signals1, signals2, strict=False)):
+    for i, sigs in enumerate(zip(signals1, signals2)):
         s1, s2 = sigs
 
         # convert to physical values, no need to load all data again
@@ -849,7 +849,7 @@ def anonymize_edf(
 
     signals, signal_headers, header = read_edf(edf_file, digital=True, verbose=verbose)
 
-    for new_val, attr in zip(new_values, to_remove, strict=False):
+    for new_val, attr in zip(new_values, to_remove):
         header[attr] = new_val
 
     write_edf(new_file, signals, signal_headers, header, digital=True)
@@ -955,7 +955,7 @@ def crop_edf(
     # shifted to be relative to the new start of the recording
     annotations = [
         [onset - start_diff_from_start, duration, text]
-        for onset, duration, text in zip(*edf.readAnnotations(), strict=False)
+        for onset, duration, text in zip(*edf.readAnnotations())
         if start_diff_from_start <= onset < stop_diff_from_start
     ]
     edf.close()
@@ -1054,7 +1054,7 @@ def _verify_polarity(
     orig, orig_sheads, _ = read_edf(edf_source, verbose=verbose)
     new, _, _ = read_edf(edf_target, verbose=verbose)
     inverted = set(inverted)
-    for i, (s_old, s_new) in enumerate(zip(orig, new, strict=False)):
+    for i, (s_old, s_new) in enumerate(zip(orig, new)):
         expected = -s_old if i in inverted else s_old
         shead = orig_sheads[i]
         # the physical values are stored in steps of one digital unit, so

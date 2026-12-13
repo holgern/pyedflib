@@ -85,7 +85,6 @@ def _debug_parse_header(filename: str, printout=True) -> None:  # pragma: no cov
         prefilter,
         n_samples,
         reserved,
-        strict=False,
     )
     values = locals().copy()
     fields = [
