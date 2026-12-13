@@ -21,7 +21,7 @@ description = "library to read/write EDF+/BDF+ files"
 readme = "README.rst"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
@@ -32,7 +32,6 @@ classifiers = [
     "Programming Language :: C",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -116,6 +115,7 @@ ignore = [
     "BLE001",  # Do not catch blind exception: `Exception`
     "SIM117",  # Use a single `with` statement with multiple contexts instead of nested `with` statements
     "B028",    # No explicit `stacklevel` keyword argument found
+    "B905",    # `zip()` without `strict=`; only fires for py>=3.10 targets, explicit strict=False is noise
     "DTZ001",  # `datetime.datetime()` called without a `tzinfo` argument
     "DTZ005",  # `datetime.datetime.now()` called without a `tz` argument
     "DTZ007",  # Naive datetime constructed using `datetime.datetime.strptime()` without %z
