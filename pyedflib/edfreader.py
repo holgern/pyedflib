@@ -8,7 +8,6 @@
 import warnings
 from datetime import datetime
 from types import TracebackType
-from typing import Optional, Union
 
 try:
     from typing import Self  # type: ignore[attr-defined]
@@ -120,9 +119,9 @@ class EdfReader(CyEdfReader):
 
     def __exit__(
         self,
-        exc_type: Optional[type[BaseException]],
-        exc_val: Optional[BaseException],
-        exc_tb: Optional[TracebackType],
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
     ) -> None:
         self._close()  # cleanup the file
 
@@ -143,7 +142,7 @@ class EdfReader(CyEdfReader):
         ----------
         None
         """
-        annot: Union[np.ndarray, list[list]] = self.read_annotation()
+        annot: np.ndarray | list[list] = self.read_annotation()
         annot = np.array(annot)
         if annot.shape[0] == 0:
             return np.array([]), np.array([]), np.array([])
@@ -169,7 +168,7 @@ class EdfReader(CyEdfReader):
                 result[i] = float(v[i])
         return result
 
-    def _convert_string(self, s: Union[bytes, str]) -> str:
+    def _convert_string(self, s: bytes | str) -> str:
         """decode a byte to string using utf8"""
         if isinstance(s, bytes):
             try:
@@ -182,7 +181,7 @@ class EdfReader(CyEdfReader):
         else:
             raise TypeError(f"unknown string type: {type(s)=}")
 
-    def getHeader(self) -> dict[str, Union[str, datetime]]:
+    def getHeader(self) -> dict[str, str | datetime]:
         """
         Returns the file header as dict
 
@@ -204,7 +203,7 @@ class EdfReader(CyEdfReader):
             "gender": self.getSex(),
         }  # backwards compatibility
 
-    def getSignalHeader(self, chn: int) -> dict[str, Union[str, float, int, np.ndarray]]:
+    def getSignalHeader(self, chn: int) -> dict[str, str | float | int | np.ndarray]:
         """
         Returns the  header of one signal as  dicts
 
@@ -224,7 +223,7 @@ class EdfReader(CyEdfReader):
             "transducer": self.getTransducer(chn),
         }
 
-    def getSignalHeaders(self) -> list[dict[str, Union[str, float, int, np.ndarray]]]:
+    def getSignalHeaders(self) -> list[dict[str, str | float | int | np.ndarray]]:
         """
         Returns the  header of all signals as array of dicts
 
@@ -442,7 +441,7 @@ class EdfReader(CyEdfReader):
             subsecond,
         )
 
-    def getBirthdate(self, string: bool = True) -> Union[str, datetime]:
+    def getBirthdate(self, string: bool = True) -> str | datetime:
         """
         Returns the birthdate as string object
 
@@ -580,7 +579,7 @@ class EdfReader(CyEdfReader):
                 f"Trying to access channel {chn}, but only {self.signals_in_file} channels found"
             )
 
-    def getPhysicalMaximum(self, chn: Optional[int] = None) -> Union[float, np.ndarray]:
+    def getPhysicalMaximum(self, chn: int | None = None) -> float | np.ndarray:
         """
         Returns the maximum physical value of signal edfsignal.
 
@@ -611,7 +610,7 @@ class EdfReader(CyEdfReader):
                 physMax[i] = self.physical_max(i)
             return physMax
 
-    def getPhysicalMinimum(self, chn: Optional[int] = None) -> Union[float, np.ndarray]:
+    def getPhysicalMinimum(self, chn: int | None = None) -> float | np.ndarray:
         """
         Returns the minimum physical value of signal edfsignal.
 
@@ -642,7 +641,7 @@ class EdfReader(CyEdfReader):
                 physMin[i] = self.physical_min(i)
             return physMin
 
-    def getDigitalMaximum(self, chn: Optional[int] = None) -> Union[int, np.ndarray]:
+    def getDigitalMaximum(self, chn: int | None = None) -> int | np.ndarray:
         """
         Returns the maximum digital value of signal edfsignal.
 
@@ -673,7 +672,7 @@ class EdfReader(CyEdfReader):
                 digMax[i] = self.digital_max(i)
             return digMax
 
-    def getDigitalMinimum(self, chn: Optional[int] = None) -> Union[int, np.ndarray]:
+    def getDigitalMinimum(self, chn: int | None = None) -> int | np.ndarray:
         """
         Returns the minimum digital value of signal edfsignal.
 
@@ -754,9 +753,7 @@ class EdfReader(CyEdfReader):
                 f"Trying to access channel {chn}, but only {self.signals_in_file} channels found"
             )
 
-    def readSignal(
-        self, chn: int, start: int = 0, n: Optional[int] = None, digital: bool = False
-    ) -> np.ndarray:
+    def readSignal(self, chn: int, start: int = 0, n: int | None = None, digital: bool = False) -> np.ndarray:
         """
         Returns the physical data of signal chn. When start and n is set, a subset is returned
 
