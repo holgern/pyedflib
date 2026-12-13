@@ -8,11 +8,12 @@
 import math
 import numbers
 import warnings
+from collections.abc import Callable
 from datetime import date, datetime
 from fractions import Fraction
 from functools import reduce
 from types import TracebackType
-from typing import Any, Callable, Optional, Union
+from typing import Any
 
 try:
     from typing import Self  # type: ignore[attr-defined]
@@ -77,7 +78,7 @@ def check_is_ascii(string: str) -> None:
 
 
 def check_signal_header_correct(
-    channels: list[dict[str, Union[str, float, None]]], i: int, file_type: int
+    channels: list[dict[str, str | float | None]], i: int, file_type: int
 ) -> None:
     """
     helper function  to check if all entries in the channel dictionary are fine.
@@ -171,7 +172,7 @@ def check_signal_header_correct(
         )
 
 
-def du(x: Union[str, bytes]) -> bytes:
+def du(x: str | bytes) -> bytes:
     """encode string to unicode"""
     if isinstance(x, bytes):
         return x
@@ -200,7 +201,7 @@ def _set(setter: Callable[..., int], handle: int, *args: Any) -> None:
         )
 
 
-def sex2int(sex: Union[int, str, None]) -> Optional[int]:
+def sex2int(sex: int | str | None) -> int | None:
     if isinstance(sex, int) or sex is None:
         return sex
     elif sex.lower() in ("", "x", "xx", "xxx", "unknown", "?", "??"):
@@ -213,7 +214,7 @@ def sex2int(sex: Union[int, str, None]) -> Optional[int]:
         raise ValueError(f"Unknown sex: '{sex}'")
 
 
-def gender2int(gender: Union[int, str, None]) -> Optional[int]:
+def gender2int(gender: int | str | None) -> int | None:
     warnings.warn(
         "Function 'gender2int' is deprecated, use 'sex2int' instead.", DeprecationWarning, stacklevel=2
     )
@@ -266,7 +267,7 @@ def _calculate_record_duration(freqs, max_str_len=8, max_val=60):
 
     # G = gcd of all (nᵢ × Mᵢ)
     gcd_val = 0
-    for n, M in zip(numerators, Ms):
+    for n, M in zip(numerators, Ms, strict=False):
         gcd_val = math.gcd(gcd_val, n * M)
 
     # Edge case: if gcd_val == 0, just return 1.0 to avoid dividing by zero
@@ -321,9 +322,9 @@ class WrongInputSize(Exception):
 class EdfWriter:
     def __exit__(
         self,
-        exc_type: Optional[type[BaseException]],
-        exc_val: Optional[BaseException],
-        exc_tb: Optional[TracebackType],
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
     ) -> None:
         self.close()
 
@@ -339,7 +340,7 @@ class EdfWriter:
         n_channels: int,
         file_type: int = FILETYPE_EDFPLUS,
         buffered: bool = False,
-        pad_with: Union[int, float, str] = 0,
+        pad_with: int | float | str = 0,
     ) -> None:
         """Initialises an EDF file at file_name.
         file_type is one of
@@ -392,21 +393,21 @@ class EdfWriter:
         self.recording_additional = ""
         self.patient_additional = ""
         self.admincode = ""
-        self.sex: Optional[int] = None
+        self.sex: int | None = None
         self.recording_start_time = datetime.now().replace(microsecond=0)
 
-        self.birthdate: Union[str, date] = ""
+        self.birthdate: str | date = ""
         self.record_duration: float = 1  # length of one data record in seconds
         self.number_of_annotations = 1 if file_type in [FILETYPE_EDFPLUS, FILETYPE_BDFPLUS] else 0
         self.n_channels = n_channels
         self.buffered = buffered
         self.pad_with = pad_with
-        self._buffered_digital: Optional[bool] = None
-        self.channels: list[dict[str, Union[str, int, float, None]]] = []
+        self._buffered_digital: bool | None = None
+        self.channels: list[dict[str, str | int | float | None]] = []
         self.sample_buffer: list[np.ndarray] = [np.array([]) for _ in range(n_channels)]
         # last sample handed to writeSamples() per channel, used by
         # pad_with='last' when a channel has no leftover samples of its own
-        self._last_sample: list[Union[int, float]] = [0 for _ in range(n_channels)]
+        self._last_sample: list[int | float] = [0 for _ in range(n_channels)]
         for i in np.arange(self.n_channels):
             if self.file_type in (FILETYPE_BDFPLUS, FILETYPE_BDF):
                 self.channels.append(
@@ -577,7 +578,7 @@ class EdfWriter:
             _set(set_transducer, self.handle, i, du(self.channels[i]["transducer"]))
             _set(set_prefilter, self.handle, i, du(self.channels[i]["prefilter"]))
 
-    def setHeader(self, fileHeader: dict[str, Union[str, float, int, None]]) -> None:
+    def setHeader(self, fileHeader: dict[str, str | float | int | None]) -> None:
         """
         Sets the file header
         """
@@ -593,7 +594,7 @@ class EdfWriter:
         self.birthdate = fileHeader["birthdate"]  # type: ignore[assignment]
         self.update_header()
 
-    def setSignalHeader(self, edfsignal: int, channel_info: dict[str, Union[str, int, float, None]]) -> None:
+    def setSignalHeader(self, edfsignal: int, channel_info: dict[str, str | int | float | None]) -> None:
         """
         Sets the parameter for signal edfsignal.
 
@@ -613,7 +614,7 @@ class EdfWriter:
         self.channels[edfsignal].update(channel_info)
         self.update_header()
 
-    def setSignalHeaders(self, signalHeaders: list[dict[str, Union[str, int, float, None]]]) -> None:
+    def setSignalHeaders(self, signalHeaders: list[dict[str, str | int | float | None]]) -> None:
         """
         Sets the parameter for all signals
 
@@ -744,14 +745,14 @@ class EdfWriter:
         self.sex = sex2int(sex)
         self.update_header()
 
-    def setGender(self, gender: Union[int, str, None]) -> None:
+    def setGender(self, gender: int | str | None) -> None:
         warnings.warn(
             "Function 'setGender' is deprecated, use 'setSex' instead.", DeprecationWarning, stacklevel=2
         )
         self.sex = sex2int(gender)
         self.update_header()
 
-    def setDatarecordDuration(self, record_duration: Union[float, int]) -> None:
+    def setDatarecordDuration(self, record_duration: float | int) -> None:
         """
         Sets the datarecord duration. The default value is 1 second.
         The datarecord duration must be in the range 0.000001 to 60 seconds.
@@ -815,7 +816,7 @@ class EdfWriter:
         self.number_of_annotations = number_of_annotations
         self.update_header()
 
-    def setStartdatetime(self, recording_start_time: Union[datetime, str]) -> None:
+    def setStartdatetime(self, recording_start_time: datetime | str) -> None:
         """
         Sets the recording start Time
 
@@ -829,7 +830,7 @@ class EdfWriter:
         self.recording_start_time = recording_start_time
         self.update_header()
 
-    def setBirthdate(self, birthdate: Union[str, date]) -> None:
+    def setBirthdate(self, birthdate: str | date) -> None:
         """
         Sets the birthdate.
 
@@ -854,7 +855,7 @@ class EdfWriter:
         self.birthdate = birthdate
         self.update_header()
 
-    def setSamplefrequency(self, edfsignal: int, samplefrequency: Union[int, float]) -> None:
+    def setSamplefrequency(self, edfsignal: int, samplefrequency: int | float) -> None:
         """
         Sets the samplefrequency of signal edfsignal.
 
@@ -878,7 +879,7 @@ class EdfWriter:
         self.channels[edfsignal]["sample_frequency"] = samplefrequency
         self.update_header()
 
-    def setPhysicalMaximum(self, edfsignal: int, physical_maximum: Union[int, float]) -> None:
+    def setPhysicalMaximum(self, edfsignal: int, physical_maximum: int | float) -> None:
         """
         Sets the physical_maximum of signal edfsignal.
 
@@ -898,7 +899,7 @@ class EdfWriter:
         self.channels[edfsignal]["physical_max"] = physical_maximum
         self.update_header()
 
-    def setPhysicalMinimum(self, edfsignal: int, physical_minimum: Union[int, float]) -> None:
+    def setPhysicalMinimum(self, edfsignal: int, physical_minimum: int | float) -> None:
         """
         Sets the physical_minimum of signal edfsignal.
 
@@ -1096,7 +1097,7 @@ class EdfWriter:
                     self._n_records_written += 1
         return write_result
 
-    def _get_pad_value(self, i: int, digital: bool) -> Union[int, float]:
+    def _get_pad_value(self, i: int, digital: bool) -> int | float:
         """
         Returns the value used to pad channel ``i`` to a full data record.
 
@@ -1117,7 +1118,7 @@ class EdfWriter:
             )
         return pad_value  # type: ignore[return-value]
 
-    def writeSamples(self, data_list: Union[list[np.ndarray], np.ndarray], digital: bool = False) -> None:
+    def writeSamples(self, data_list: list[np.ndarray] | np.ndarray, digital: bool = False) -> None:
         """
         Writes physical samples (uV, mA, Ohm) from data belonging to all signals
         The physical samples will be converted to digital samples using the values
@@ -1195,7 +1196,7 @@ class EdfWriter:
             if any(len(buf) > 0 for buf in self.sample_buffer):
                 data_list = [
                     np.concatenate([buf, data]) if len(buf) > 0 else data
-                    for buf, data in zip(self.sample_buffer, data_list)
+                    for buf, data in zip(self.sample_buffer, data_list, strict=False)
                 ]
 
         # Check that all channels have different physical_minimum and physical_maximum
@@ -1271,8 +1272,8 @@ class EdfWriter:
 
     def writeAnnotation(
         self,
-        onset_in_seconds: Union[int, float],
-        duration_in_seconds: Union[int, float],
+        onset_in_seconds: int | float,
+        duration_in_seconds: int | float,
         description: str,
         str_format: str = "utf_8",
     ) -> int:

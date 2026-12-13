@@ -25,7 +25,7 @@ import warnings
 from collections.abc import Iterable
 from copy import deepcopy
 from datetime import datetime, timedelta
-from typing import Any, Optional, Union
+from typing import Any
 
 import numpy as np
 
@@ -86,8 +86,8 @@ def _parse_date(string: str) -> datetime:
 
 
 def dig2phys(
-    signal: Union[np.ndarray, int], dmin: int, dmax: int, pmin: float, pmax: float
-) -> Union[np.ndarray, float]:
+    signal: np.ndarray | int, dmin: int, dmax: int, pmin: float, pmax: float
+) -> np.ndarray | float:
     """
     converts digital edf values to physical values
 
@@ -117,8 +117,8 @@ def dig2phys(
 
 
 def phys2dig(
-    signal: Union[np.ndarray, int], dmin: int, dmax: int, pmin: float, pmax: float
-) -> Union[np.ndarray, int]:
+    signal: np.ndarray | int, dmin: int, dmax: int, pmin: float, pmax: float
+) -> np.ndarray | int:
     """
     converts physical values to digital values
 
@@ -156,9 +156,9 @@ def make_header(
     equipment: str = "",
     admincode: str = "",
     sex: str = "",
-    startdate: Optional[datetime] = None,
-    birthdate: Union[str, datetime] = "",
-    gender: Optional[str] = None,
+    startdate: datetime | None = None,
+    birthdate: str | datetime = "",
+    gender: str | None = None,
 ) -> dict:
     """
     A convenience function to create an EDF header (a dictionary) that
@@ -230,11 +230,11 @@ def make_header(
 def make_signal_header(
     label: str,
     dimension: str = "uV",
-    sample_frequency: Optional[Union[int, float]] = 256,
+    sample_frequency: int | float | None = 256,
     physical_min: float = -200,
     physical_max: float = 200,
-    digital_min: Union[float, int] = -32768,
-    digital_max: Union[float, int] = 32767,
+    digital_min: float | int = -32768,
+    digital_max: float | int = 32767,
     transducer: str = "",
     prefiler: str = "",
 ) -> dict:
@@ -289,11 +289,11 @@ def make_signal_header(
 def make_signal_headers(
     list_of_labels: list[str],
     dimension: str = "uV",
-    sample_frequency: Optional[Union[int, float]] = 256,
+    sample_frequency: int | float | None = 256,
     physical_min: float = -200.0,
     physical_max: float = 200.0,
-    digital_min: Union[float, int] = -32768,
-    digital_max: Union[float, int] = 32767,
+    digital_min: float | int = -32768,
+    digital_max: float | int = 32767,
     transducer: str = "",
     prefiler: str = "",
 ) -> list[dict]:
@@ -347,11 +347,11 @@ def make_signal_headers(
 
 def read_edf(
     edf_file: str,
-    ch_nrs: Optional[list[int]] = None,
-    ch_names: Optional[list[str]] = None,
+    ch_nrs: list[int] | None = None,
+    ch_names: list[str] | None = None,
     digital: bool = False,
     verbose: bool = False,
-) -> tuple[Union[np.ndarray, list[np.ndarray]], list[dict], dict]:
+) -> tuple[np.ndarray | list[np.ndarray], list[dict], dict]:
     """
     Convenience function for reading EDF+/BDF data with pyedflib.
 
@@ -418,7 +418,7 @@ def read_edf(
 
         # add annotations to header
         annotations = f.readAnnotations()
-        annotations = [[s, d, a] for s, d, a in zip(*annotations)]
+        annotations = [[s, d, a] for s, d, a in zip(*annotations, strict=False)]
         header["annotations"] = annotations
 
         signals = []
@@ -442,9 +442,9 @@ def read_edf(
 
 def write_edf(
     edf_file: str,
-    signals: Union[np.ndarray, list[np.ndarray]],
+    signals: np.ndarray | list[np.ndarray],
     signal_headers: list[dict],
-    header: Optional[dict] = None,
+    header: dict | None = None,
     digital: bool = False,
     file_type: int = -1,
 ) -> bool:
@@ -506,7 +506,7 @@ def write_edf(
     header = default_header
 
     # check dmin, dmax and pmin, pmax dont exceed signal min/max
-    for sig, shead in zip(signals, signal_headers):
+    for sig, shead in zip(signals, signal_headers, strict=False):
         if "sample_rate" in shead:
             raise FutureWarning("Use of `sample_rate` is deprecated, use `sample_frequency` instead")
 
@@ -568,7 +568,7 @@ def write_edf(
 def write_edf_quick(
     edf_file: str,
     signals: np.ndarray,
-    sfreq: Union[float, int],
+    sfreq: float | int,
     digital: bool = False,
 ) -> bool:
     """
@@ -659,7 +659,7 @@ def compare_edf(
     signals1, shead1, _ = read_edf(edf_file1, digital=True, verbose=verbose)
     signals2, shead2, _ = read_edf(edf_file2, digital=True, verbose=verbose)
 
-    for i, sigs in enumerate(zip(signals1, signals2)):
+    for i, sigs in enumerate(zip(signals1, signals2, strict=False)):
         s1, s2 = sigs
         if np.array_equal(s1, s2):
             continue  # early stopping
@@ -679,7 +679,7 @@ def compare_edf(
     dmin2, dmax2 = shead2[i]["digital_min"], shead2[i]["digital_max"]
     pmin2, pmax2 = shead2[i]["physical_min"], shead2[i]["physical_max"]
 
-    for i, sigs in enumerate(zip(signals1, signals2)):
+    for i, sigs in enumerate(zip(signals1, signals2, strict=False)):
         s1, s2 = sigs
 
         # convert to physical values, no need to load all data again
@@ -705,9 +705,9 @@ def compare_edf(
 
 def drop_channels(
     edf_source: str,
-    edf_target: Optional[str] = None,
-    to_keep: Optional[Union[list[str], list[int]]] = None,
-    to_drop: Optional[Union[list[str], list[int]]] = None,
+    edf_target: str | None = None,
+    to_keep: list[str] | list[int] | None = None,
+    to_drop: list[str] | list[int] | None = None,
     verbose: bool = False,
 ) -> str:
     """
@@ -801,7 +801,7 @@ def drop_channels(
 
 def anonymize_edf(
     edf_file: str,
-    new_file: Optional[str] = None,
+    new_file: str | None = None,
     to_remove: list[str] = ("patientname", "birthdate"),  # type: ignore[assignment]
     new_values: list[str] = ("xxx", ""),  # type: ignore[assignment]
     verify: bool = False,
@@ -849,7 +849,7 @@ def anonymize_edf(
 
     signals, signal_headers, header = read_edf(edf_file, digital=True, verbose=verbose)
 
-    for new_val, attr in zip(new_values, to_remove):
+    for new_val, attr in zip(new_values, to_remove, strict=False):
         header[attr] = new_val
 
     write_edf(new_file, signals, signal_headers, header, digital=True)
@@ -861,9 +861,9 @@ def anonymize_edf(
 def crop_edf(
     edf_file: str,
     *,
-    new_file: Optional[str] = None,
-    start: Optional[Union[datetime, int, float]] = None,
-    stop: Optional[Union[datetime, int, float]] = None,
+    new_file: str | None = None,
+    start: datetime | int | float | None = None,
+    stop: datetime | int | float | None = None,
     start_format: str = "datetime",
     stop_format: str = "datetime",
     verbose: bool = True,
@@ -955,7 +955,7 @@ def crop_edf(
     # shifted to be relative to the new start of the recording
     annotations = [
         [onset - start_diff_from_start, duration, text]
-        for onset, duration, text in zip(*edf.readAnnotations())
+        for onset, duration, text in zip(*edf.readAnnotations(), strict=False)
         if start_diff_from_start <= onset < stop_diff_from_start
     ]
     edf.close()
@@ -986,7 +986,7 @@ def crop_edf(
 def rename_channels(
     edf_file: str,
     mapping: dict,
-    new_file: Optional[str] = None,
+    new_file: str | None = None,
     verbose: bool = False,
 ) -> bool:
     """
@@ -1054,7 +1054,7 @@ def _verify_polarity(
     orig, orig_sheads, _ = read_edf(edf_source, verbose=verbose)
     new, _, _ = read_edf(edf_target, verbose=verbose)
     inverted = set(inverted)
-    for i, (s_old, s_new) in enumerate(zip(orig, new)):
+    for i, (s_old, s_new) in enumerate(zip(orig, new, strict=False)):
         expected = -s_old if i in inverted else s_old
         shead = orig_sheads[i]
         # the physical values are stored in steps of one digital unit, so
@@ -1071,8 +1071,8 @@ def _verify_polarity(
 
 def change_polarity(
     edf_file: str,
-    channels: list[Union[str, int]],
-    new_file: Optional[str] = None,
+    channels: list[str | int],
+    new_file: str | None = None,
     verify: bool = True,
     verbose: bool = False,
 ) -> bool:

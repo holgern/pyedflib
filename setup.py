@@ -234,7 +234,7 @@ ext_modules = [
         define_macros=c_macros + cython_macros,
         libraries=[c_lib[0]],
     )
-    for module, source in zip(cython_modules, cython_sources)
+    for module, source in zip(cython_modules, cython_sources, strict=False)
 ]
 
 

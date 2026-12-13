@@ -125,7 +125,7 @@ class TestHighLevel(unittest.TestCase):
 
             self.assertEqual(len(signals2), 5)
             self.assertEqual(len(signals2), len(signal_headers2))
-            for shead1, shead2 in zip(signal_headers1, signal_headers2):
+            for shead1, shead2 in zip(signal_headers1, signal_headers2, strict=False):
                 self.assertDictEqual(shead1, shead2)
             np.testing.assert_allclose(signals, signals2, atol=0.01)
             if file_type in [-1, 1, 3]:
@@ -143,7 +143,7 @@ class TestHighLevel(unittest.TestCase):
             self.assertEqual(len(signals2), 5)
             self.assertEqual(len(signals2), len(signal_headers2))
             np.testing.assert_array_equal(signals, signals2)
-            for shead1, shead2 in zip(signal_headers1, signal_headers2):
+            for shead1, shead2 in zip(signal_headers1, signal_headers2, strict=False):
                 self.assertDictEqual(shead1, shead2)
 
             # EDF/BDF header writing does not correctly work yet
@@ -237,7 +237,7 @@ class TestHighLevel(unittest.TestCase):
             sheaders.append(shead)
         highlevel.write_edf(self.edfplus_data_file, signals, sheaders, digital=True)
         signals2, _sheaders2, _ = highlevel.read_edf(self.edfplus_data_file, digital=True)
-        for s1, s2 in zip(signals, signals2):
+        for s1, s2 in zip(signals, signals2, strict=False):
             np.testing.assert_allclose(s1, s2)
 
     def test_assertion_dmindmax(self):
