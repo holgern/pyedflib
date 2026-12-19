@@ -1147,13 +1147,13 @@ class EdfWriter:
              unequal to length of data ({len(data_list)})"
             )
 
-        # Check for F-contiguous arrays
         if not all(s.flags.c_contiguous for s in data_list):
             warnings.warn(
-                "signals are in Fortran order. Will automatically "
+                "Some signals are not C-contiguous. Will automatically "
                 "transfer to C order for compatibility with edflib."
             )
-            data_list = np.ascontiguousarray(data_list)
+            # Channels with different sample frequencies can have different lengths.
+            data_list = [np.ascontiguousarray(s) for s in data_list]
 
         if digital and any(not np.issubdtype(a.dtype, np.integer) for a in data_list):
             raise TypeError("Digital = True requires all signals in int")
