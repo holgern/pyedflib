@@ -1157,6 +1157,18 @@ class TestEdfWriter(unittest.TestCase):
                 data = np.ones(100) * 0.1
                 f.writePhysicalSamples(data)
 
+    def test_write_strided_channels_with_different_sample_frequencies(self):
+        samples = np.arange(8, dtype=np.int32)
+        signals = [samples, samples[::2]]
+        with EdfWriter(self.edfplus_data_file, 2) as writer:
+            writer.setSignalHeaders([{"sample_frequency": 4}, {"sample_frequency": 2}])
+            with self.assertWarns(UserWarning):
+                writer.writeSamples(signals, digital=True)
+
+        with EdfReader(self.edfplus_data_file) as reader:
+            for i, signal in enumerate(signals):
+                np.testing.assert_array_equal(reader.readSignal(i, digital=True), signal)
+
     def test_EdfWriter_float_sample_frequency(self):
 
         # create 4 channels with mixed sample frequencies
