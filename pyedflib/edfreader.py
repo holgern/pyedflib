@@ -789,12 +789,12 @@ class EdfReader(CyEdfReader):
             return np.array([], dtype=dtype)
         if n is not None and n < 0:
             return np.array([], dtype=dtype)
-        nsamples = self.getNSamples()
-        if 0 <= chn < len(nsamples):
-            available = nsamples[chn] - start
+        if 0 <= chn < self.signals_in_file:
+            nsamples = self.samples_in_file(chn)
+            available = nsamples - start
             if available <= 0:
                 raise IndexError(
-                    f"Trying to read from sample {start}, but channel {chn} only has {nsamples[chn]} samples"
+                    f"Trying to read from sample {start}, but channel {chn} only has {nsamples} samples"
                 )
             if n is None:
                 n = available
@@ -805,13 +805,6 @@ class EdfReader(CyEdfReader):
                     stacklevel=2,
                 )
                 n = available
-            # FIX: The following type checking fails because n is assigned to
-            # nsamples[chn] output. Such as nsamples is an array without
-            # hint of the dtype, the static type checker will not be able to
-            # infer the dtype of n. The following code will raise an error
-            # because the dtype of n is not known. It would be required to
-            # upgrade numpy to 1.20.0 to fix this issue, such as this version
-            # introduced support for type hinting of numpy arrays.
             x = np.zeros(n, dtype=dtype)
             if digital:
                 self.read_digital_signal(chn, start, n, x)
