@@ -9,6 +9,7 @@ import shutil
 #                            assert_equal, assert_allclose, assert_almost_equal)
 import unittest
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 import numpy as np
 
@@ -149,6 +150,36 @@ class TestHighLevel(unittest.TestCase):
             # EDF/BDF header writing does not correctly work yet
             if file_type in [-1, 1, 3]:
                 self.assertDictEqual(header, header2)
+
+    def test_read_edf_selected_channels(self):
+        # Count metadata reads to keep the test independent of disk speed.
+        labels = []
+        lengths = []
+
+        class CountingReader(EdfReader):
+            def signal_label(self, channel):
+                labels.append(channel)
+                return super().signal_label(channel)
+
+            def samples_in_file(self, channel):
+                lengths.append(channel)
+                return super().samples_in_file(channel)
+
+        path = os.path.join(os.path.dirname(__file__), "data", "test_generator.bdf")
+        with patch("pyedflib.EdfReader", CountingReader):
+            signals, headers, _ = highlevel.read_edf(path, ch_nrs=[-1, 1], digital=True)
+
+        self.assertEqual([h["label"] for h in headers], ["white noise", "square 13Hz"])
+        self.assertEqual([len(s) for s in signals], [29970, 24000])
+        self.assertCountEqual(labels, [4, 1])
+        self.assertCountEqual(lengths, [4, 1])
+
+        by_name, named_headers, _ = highlevel.read_edf(
+            path, ch_names=["WHITE NOISE", "square 13hz"], digital=True
+        )
+        self.assertEqual(named_headers, headers)
+        for actual, expected in zip(by_name, signals):
+            np.testing.assert_array_equal(actual, expected)
 
     def test_read_write_with_annotations(self):
         signals, signal_headers, header = highlevel.read_edf(self.test_generator)
