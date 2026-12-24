@@ -1230,7 +1230,8 @@ class EdfWriter:
                 )
                 ind[i] += smp_per_record[i]
             if digital:
-                success = self.blockWriteDigitalSamples(dataRecord)
+                # np.append upcasts e.g. int64 input, edflib needs int32
+                success = self.blockWriteDigitalSamples(dataRecord.astype(np.int32))
             else:
                 success = self.blockWritePhysicalSamples(dataRecord)
 
