@@ -1169,6 +1169,18 @@ class TestEdfWriter(unittest.TestCase):
             for i, signal in enumerate(signals):
                 np.testing.assert_array_equal(reader.readSignal(i, digital=True), signal)
 
+    def test_write_digital_samples_of_any_integer_type(self):
+        signals = np.arange(-500, 500).reshape(2, 500)
+        for dtype in (np.int16, np.int64):
+            for buffered in (False, True):
+                with pyedflib.EdfWriter(self.edfplus_data_file, 2, buffered=buffered) as writer:
+                    writer.setSignalHeaders([dict(self.ch_info_edf, label=name) for name in "ab"])
+                    writer.writeSamples(list(signals.astype(dtype)), digital=True)
+
+                with pyedflib.EdfReader(self.edfplus_data_file) as reader:
+                    for i, signal in enumerate(signals):
+                        np.testing.assert_array_equal(reader.readSignal(i, digital=True), signal)
+
     def test_EdfWriter_float_sample_frequency(self):
 
         # create 4 channels with mixed sample frequencies
