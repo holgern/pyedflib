@@ -159,6 +159,20 @@ class TestHighLevel(unittest.TestCase):
         _signals2, _signal_header2s, header2 = highlevel.read_edf(self.edfplus_data_file)
         self.assertEqual(header["annotations"], header2["annotations"])
 
+    def test_read_header_annotations(self):
+        # durations used to come back as bytes, unlike in read_edf()
+        file = self.tmp_testfile + "_header_annotations.edf"
+        signals = np.random.rand(2, 256 * 20) * 200
+        signal_headers = highlevel.make_signal_headers(["ch0", "ch1"])
+        header = highlevel.make_header()
+        header["annotations"] = [[1.0, 2.5, "with duration"], [5.25, -1, "without"]]
+        highlevel.write_edf(file, signals, signal_headers, header)
+
+        _, _, header2 = highlevel.read_edf(file)
+        summary = highlevel.read_edf_header(file)
+        self.assertEqual(summary["annotations"], header["annotations"])
+        self.assertEqual(summary["annotations"], header2["annotations"])
+
     def test_write_more_annotations_than_datarecords(self):
         # gh-187: more annotations than datarecords were silently dropped.
         # write_edf should scale the number of annotation signals accordingly
