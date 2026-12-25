@@ -77,6 +77,14 @@ def check_is_ascii(string: str) -> None:
         )
 
 
+def _physical_limit_to_str(value: int | float) -> str:
+    """
+    Decimal notation of a physical limit, which is what edflib writes to the
+    header. str() switches to scientific notation, e.g. "-1.5e-05".
+    """
+    return np.format_float_positional(value, trim="-")
+
+
 def check_signal_header_correct(
     channels: list[dict[str, str | float | None]], i: int, file_type: int
 ) -> None:
@@ -134,41 +142,36 @@ def check_signal_header_correct(
             )
         )
 
+    pmin = _physical_limit_to_str(ch["physical_min"])  # type: ignore[arg-type]
+    pmax = _physical_limit_to_str(ch["physical_max"])  # type: ignore[arg-type]
+
     # if we truncate the physical min before the dot, we potentitally
     # have all the signals incorrect by an order of magnitude.
-    if len(str(ch["physical_min"])) > 8 and ch["physical_min"] < -99999999:  # type: ignore[operator]
+    if len(pmin.split(".")[0]) > 8:
         raise ValueError(
-            "Physical minimum for channel {} ({}) is {}, which has {} chars, "
+            f"Physical minimum for channel {i} ({label}) is {pmin}, which has {len(pmin)} chars, "
             "however, EDF+ can only save 8 chars, critical precision loss is expected, "
-            "please convert the signals to another dimension (eg uV to mV)".format(
-                i, label, ch["physical_min"], len(str(ch["physical_min"]))
-            )
+            "please convert the signals to another dimension (eg uV to mV)"
         )
-    if len(str(ch["physical_max"])) > 8 and ch["physical_max"] > 99999999:  # type: ignore[operator]
+    if len(pmax.split(".")[0]) > 8:
         raise ValueError(
-            "Physical minimum for channel {} ({}) is {}, which has {} chars, "
+            f"Physical maximum for channel {i} ({label}) is {pmax}, which has {len(pmax)} chars, "
             "however, EDF+ can only save 8 chars, critical precision loss is expected, "
-            "please convert the signals to another dimension (eg uV to mV).".format(
-                i, label, ch["physical_max"], len(str(ch["physical_max"]))
-            )
+            "please convert the signals to another dimension (eg uV to mV)."
         )
     # if we truncate the physical min behind the dot, we just lose precision,
     # in this case only a warning is enough
-    if len(str(ch["physical_min"])) > 8:
+    if len(pmin) > 8:
         warnings.warn(
-            "Physical minimum for channel {} ({}) is {}, which has {} chars, "
-            "however, EDF+ can only save 8 chars, will be truncated to {}, "
-            "some loss of precision is to be expected".format(
-                i, label, ch["physical_min"], len(str(ch["physical_min"])), str(ch["physical_min"])[:8]
-            )
+            f"Physical minimum for channel {i} ({label}) is {pmin}, which has {len(pmin)} chars, "
+            f"however, EDF+ can only save 8 chars, will be truncated to {pmin[:8]}, "
+            "some loss of precision is to be expected"
         )
-    if len(str(ch["physical_max"])) > 8:
+    if len(pmax) > 8:
         warnings.warn(
-            "Physical maximum for channel {} ({}) is {}, which has {} chars, "
-            "however, EDF+ can only save 8 chars, will be truncated to {}, "
-            "some loss of precision is to be expected.".format(
-                i, label, ch["physical_max"], len(str(ch["physical_max"])), str(ch["physical_max"])[:8]
-            )
+            f"Physical maximum for channel {i} ({label}) is {pmax}, which has {len(pmax)} chars, "
+            f"however, EDF+ can only save 8 chars, will be truncated to {pmax[:8]}, "
+            "some loss of precision is to be expected."
         )
 
 
