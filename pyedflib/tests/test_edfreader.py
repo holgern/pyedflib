@@ -261,6 +261,18 @@ class TestEdfReader(unittest.TestCase):
         f = pyedflib.EdfReader(self.edf_subsecond)
         self.assertEqual(f.getStartdatetime(), datetime(2020, 1, 24, 4, 5, 56, 394531))
 
+    def test_startdatetime_subsecond_rollover(self):
+        for file_type in (pyedflib.FILETYPE_EDFPLUS, pyedflib.FILETYPE_BDFPLUS):
+            with self.subTest(file_type=file_type):
+                with EdfWriter(self.tmp_edf_file, 1, file_type=file_type) as writer:
+                    writer.setStartdatetime(datetime(2024, 12, 31, 23, 59, 59))
+                    # The low-level setter can place the start 100 ns before midnight.
+                    self.assertEqual(pyedflib.set_starttime_subsecond(writer.handle, 9_999_999), 0)
+                    writer.writeSamples([np.zeros(100)])
+
+                with EdfReader(self.tmp_edf_file) as reader:
+                    self.assertEqual(reader.getStartdatetime(), datetime(2025, 1, 1))
+
     def test_EdfReader_ReadAnnotations(self):
         try:
             f = pyedflib.EdfReader(self.edf_data_file, pyedflib.DO_NOT_READ_ANNOTATIONS)
