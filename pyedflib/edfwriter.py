@@ -1242,11 +1242,9 @@ class EdfWriter:
                     notAtEnd = False
 
         if self.buffered:
-            # keep the incomplete remainder for the next call; it is written
-            # out (padded according to pad_with) on close()
-            self.sample_buffer = [
-                np.ascontiguousarray(data_list[i][int(ind[i]) :]) for i in range(len(data_list))
-            ]
+            # Copy only the unwritten samples. The caller may reuse the input
+            # arrays before the next writeSamples() call or close().
+            self.sample_buffer = [data_list[i][int(ind[i]) :].copy() for i in range(len(data_list))]
             return
 
         wrote_partial_record = False
