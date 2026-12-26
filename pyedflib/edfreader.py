@@ -6,7 +6,7 @@
 # See LICENSE for license details.
 
 import warnings
-from datetime import datetime
+from datetime import datetime, timedelta
 from types import TracebackType
 
 try:
@@ -429,17 +429,16 @@ class EdfReader(CyEdfReader):
         >>> f.close()
 
         """
-        # denoted as long long in units of 100 nanoseconds, we need to convert it to microseconds
-        subsecond = np.round(self.starttime_subsecond / 10).astype(int)
-        return datetime(
+        start = datetime(
             self.startdate_year,
             self.startdate_month,
             self.startdate_day,
             self.starttime_hour,
             self.starttime_minute,
             self.starttime_second,
-            subsecond,
         )
+        # Convert 100 ns ticks with timedelta so rounding can carry into the next second.
+        return start + timedelta(microseconds=self.starttime_subsecond / 10)
 
     def getBirthdate(self, string: bool = True) -> str | datetime:
         """
