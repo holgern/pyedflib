@@ -1353,6 +1353,19 @@ class TestEdfWriter(unittest.TestCase):
         rms_ratio = np.sqrt(np.mean(back**2)) / np.sqrt(np.mean(x**2))
         self.assertLess(abs(rms_ratio - 1.0), 0.02)  # amplitude preserved
 
+    def test_buffered_writer_reused_input(self):
+        """Reusing an acquisition buffer must not change previously submitted samples."""
+        block = np.empty(2, dtype=np.int32)
+        with EdfWriter(self.edfplus_data_file, 1, buffered=True) as writer:
+            writer.setSignalHeader(0, self._buffered_ch_info(4))
+            for samples in ((1, 2), (3, 4), (5, 6)):
+                block[:] = samples
+                writer.writeSamples([block], digital=True)
+            block.fill(-1)  # The final two samples are still buffered until close().
+
+        with EdfReader(self.edfplus_data_file) as reader:
+            np.testing.assert_array_equal(reader.readSignal(0, digital=True), [1, 2, 3, 4, 5, 6, 0, 0])
+
     def test_naive_subrecord_blocks_inflate_file(self):
         """Documents the behaviour that buffered=True avoids."""
         fs = 1000
