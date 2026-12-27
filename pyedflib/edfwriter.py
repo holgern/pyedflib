@@ -303,6 +303,20 @@ def _calculate_record_duration(freqs, max_str_len=8, max_val=60):
     )
 
 
+def _as_int32(samples: np.ndarray) -> np.ndarray:
+    """
+    Prepares digital samples for edflib, which only takes int32.
+
+    edflib clips int32 samples to the range of the channel. Integers that don't fit
+    into int32 are clipped here, so that they don't wrap around to another value.
+    """
+    if np.can_cast(samples.dtype, np.int32):
+        return samples
+    info = np.iinfo(np.int32)
+    # float64 can hold every int32 value
+    return np.clip(samples.astype(np.float64), info.min, info.max).astype(np.int32)
+
+
 class ChannelDoesNotExist(Exception):
     def __init__(self, value: Any) -> None:
         self.parameter = value
@@ -1155,8 +1169,11 @@ class EdfWriter:
             # Channels with different sample frequencies can have different lengths.
             data_list = [np.ascontiguousarray(s) for s in data_list]
 
-        if digital and any(not np.issubdtype(a.dtype, np.integer) for a in data_list):
+        if digital and any(a.dtype.kind not in "iu" for a in data_list):
             raise TypeError("Digital = True requires all signals in int")
+
+        if digital:
+            data_list = [_as_int32(a) for a in data_list]
 
         if (
             digital
@@ -1230,8 +1247,7 @@ class EdfWriter:
                 )
                 ind[i] += smp_per_record[i]
             if digital:
-                # np.append upcasts e.g. int64 input, edflib needs int32
-                success = self.blockWriteDigitalSamples(dataRecord.astype(np.int32))
+                success = self.blockWriteDigitalSamples(dataRecord)
             else:
                 success = self.blockWritePhysicalSamples(dataRecord)
 

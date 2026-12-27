@@ -615,6 +615,8 @@ class TestEdfWriter(unittest.TestCase):
         data_list = [data1, data2]
         with np.testing.assert_raises(TypeError):
             f.writeSamples(data_list, digital=True)
+        with np.testing.assert_raises(TypeError):
+            f.writeSamples([data.astype("timedelta64[s]") for data in data_list], digital=True)
         f.close()
         del f
 
@@ -1170,16 +1172,39 @@ class TestEdfWriter(unittest.TestCase):
                 np.testing.assert_array_equal(reader.readSignal(i, digital=True), signal)
 
     def test_write_digital_samples_of_any_integer_type(self):
-        signals = np.arange(-500, 500).reshape(2, 500)
-        for dtype in (np.int16, np.int64):
+        # 250 samples are two and a half data records
+        signals = np.arange(500).reshape(2, 250) * 16000  # up to 24 bits, for BDF
+        channels = [dict(self.ch_info_bdf, label=label) for label in "ab"]
+        for dtype in (np.int32, np.uint32, np.int64, np.uint64):
             for buffered in (False, True):
-                with pyedflib.EdfWriter(self.edfplus_data_file, 2, buffered=buffered) as writer:
-                    writer.setSignalHeaders([dict(self.ch_info_edf, label=name) for name in "ab"])
+                with pyedflib.EdfWriter(
+                    self.bdfplus_data_file, 2, file_type=pyedflib.FILETYPE_BDFPLUS, buffered=buffered
+                ) as writer:
+                    writer.setSignalHeaders(channels)
                     writer.writeSamples(list(signals.astype(dtype)), digital=True)
 
-                with pyedflib.EdfReader(self.edfplus_data_file) as reader:
+                with pyedflib.EdfReader(self.bdfplus_data_file) as reader:
                     for i, signal in enumerate(signals):
-                        np.testing.assert_array_equal(reader.readSignal(i, digital=True), signal)
+                        written = reader.readSignal(i, digital=True)[: len(signal)]
+                        np.testing.assert_array_equal(written, signal)
+
+    def test_write_digital_samples_clips_large_integers(self):
+        low, high = self.ch_info_edf["digital_min"], self.ch_info_edf["digital_max"]
+        for sample, expected in (
+            (np.int32(2**20), high),
+            (np.uint32(2**32 - 1), high),
+            (np.int64(2**32 + 7), high),
+            (np.int64(-(2**32) - 7), low),
+            (np.uint64(2**64 - 1), high),
+        ):
+            for buffered in (False, True):
+                with pyedflib.EdfWriter(self.edfplus_data_file, 1, buffered=buffered) as writer:
+                    writer.setSignalHeader(0, self.ch_info_edf)
+                    writer.writeSamples([np.full(250, sample)], digital=True)
+
+                with pyedflib.EdfReader(self.edfplus_data_file) as reader:
+                    written = reader.readSignal(0, digital=True)[:250]
+                    np.testing.assert_array_equal(written, np.full(250, expected))
 
     def test_EdfWriter_float_sample_frequency(self):
 
