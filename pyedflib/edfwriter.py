@@ -303,20 +303,6 @@ def _calculate_record_duration(freqs, max_str_len=8, max_val=60):
     )
 
 
-def _as_int32(samples: np.ndarray) -> np.ndarray:
-    """
-    Prepares digital samples for edflib, which only takes int32.
-
-    edflib clips int32 samples to the range of the channel. Integers that don't fit
-    into int32 are clipped here, so that they don't wrap around to another value.
-    """
-    if np.can_cast(samples.dtype, np.int32):
-        return samples
-    info = np.iinfo(np.int32)
-    # float64 can hold every int32 value
-    return np.clip(samples.astype(np.float64), info.min, info.max).astype(np.int32)
-
-
 class ChannelDoesNotExist(Exception):
     def __init__(self, value: Any) -> None:
         self.parameter = value
@@ -1145,6 +1131,8 @@ class EdfWriter:
 
         If digital is True, digital signals (as directly from the ADC) will be expected.
         (e.g. int16 from 0 to 2048)
+        All integer types are accepted. A ValueError is raised if a sample is
+        outside of the digital_min and digital_max of its channel.
 
         If the writer was created with buffered=True, data blocks of arbitrary
         size are accepted: samples are buffered internally and only complete
@@ -1169,11 +1157,8 @@ class EdfWriter:
             # Channels with different sample frequencies can have different lengths.
             data_list = [np.ascontiguousarray(s) for s in data_list]
 
-        if digital and any(a.dtype.kind not in "iu" for a in data_list):
+        if digital and any(not np.issubdtype(a.dtype, np.integer) for a in data_list):
             raise TypeError("Digital = True requires all signals in int")
-
-        if digital:
-            data_list = [_as_int32(a) for a in data_list]
 
         if (
             digital
@@ -1181,6 +1166,30 @@ class EdfWriter:
             and not isinstance(self.pad_with, (int, np.integer))
         ):
             raise TypeError(f"Digital = True requires an integer pad_with, got {self.pad_with!r}")
+
+        # Check that all channels have different physical_minimum and physical_maximum
+        for chan, samples in zip(self.channels, data_list):
+            assert chan["physical_min"] != chan["physical_max"], (
+                "In chan {} physical_min {} should be different from physical_max {}".format(
+                    chan["label"], chan["physical_min"], chan["physical_max"]
+                )
+            )
+            # edflib only checks this for EDF+/BDF+. In plain EDF/BDF files, all
+            # samples would silently be overwritten with a constant value.
+            if chan["digital_min"] >= chan["digital_max"]:  # type: ignore[operator]
+                raise ValueError(
+                    "In chan {} digital_min {} must be smaller than digital_max {}".format(
+                        chan["label"], chan["digital_min"], chan["digital_max"]
+                    )
+                )
+            if digital and len(samples) > 0:
+                low, high = int(samples.min()), int(samples.max())
+                if low < chan["digital_min"] or high > chan["digital_max"]:  # type: ignore[operator]
+                    raise ValueError(
+                        "In chan {} samples range from {} to {}, but digital_min is {} and digital_max is {}".format(
+                            chan["label"], low, high, chan["digital_min"], chan["digital_max"]
+                        )
+                    )
 
         # remember the most recent sample of each channel for pad_with='last'
         for i, channel in enumerate(data_list):
@@ -1216,22 +1225,6 @@ class EdfWriter:
                     for buf, data in zip(self.sample_buffer, data_list)
                 ]
 
-        # Check that all channels have different physical_minimum and physical_maximum
-        for chan in self.channels:
-            assert chan["physical_min"] != chan["physical_max"], (
-                "In chan {} physical_min {} should be different from physical_max {}".format(
-                    chan["label"], chan["physical_min"], chan["physical_max"]
-                )
-            )
-            # edflib only checks this for EDF+/BDF+. In plain EDF/BDF files, all
-            # samples would silently be overwritten with a constant value.
-            if chan["digital_min"] >= chan["digital_max"]:  # type: ignore[operator]
-                raise ValueError(
-                    "In chan {} digital_min {} must be smaller than digital_max {}".format(
-                        chan["label"], chan["digital_min"], chan["digital_max"]
-                    )
-                )
-
         ind = [0 for i in np.arange(len(data_list))]
         notAtEnd = True
 
@@ -1255,7 +1248,8 @@ class EdfWriter:
                 )
                 ind[i] += smp_per_record[i]
             if digital:
-                success = self.blockWriteDigitalSamples(dataRecord)
+                # np.append upcasts e.g. int64 samples, edflib needs int32
+                success = self.blockWriteDigitalSamples(dataRecord.astype(np.int32, copy=False))
             else:
                 success = self.blockWritePhysicalSamples(dataRecord)
 
