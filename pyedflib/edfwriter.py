@@ -82,7 +82,16 @@ def _physical_limit_to_str(value: int | float) -> str:
     Decimal notation of a physical limit, which is what edflib writes to the
     header. str() switches to scientific notation, e.g. "-1.5e-05".
     """
-    return np.format_float_positional(value, trim="-")
+    # edflib_snprint_number_nonlocalized formats a double, including for float32 inputs.
+    number = float(value)
+    if not np.isfinite(number) or abs(number) < 1e-9:
+        # Keep the precision warning for tiny values that would become zero.
+        return np.format_float_positional(number, trim="-")
+    magnitude = abs(number) + 1e-12
+    whole = int(magnitude)
+    fraction = int((magnitude - whole) * 1_000_000_000)
+    sign = "-" if number < 0 else ""
+    return f"{sign}{whole}.{fraction:09d}".rstrip("0").rstrip(".")
 
 
 def check_signal_header_correct(

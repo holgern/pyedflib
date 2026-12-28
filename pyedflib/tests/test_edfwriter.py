@@ -1174,6 +1174,23 @@ class TestEdfWriter(unittest.TestCase):
             self.assertEqual(f.getPhysicalMinimum(0), -0.00001)
             self.assertEqual(f.getPhysicalMaximum(0), 0.000021)
 
+    def test_float32_physical_limits_warn_about_truncation(self):
+        # Both limits look like they fit when formatted at single precision.
+        limit = np.float32(0.0001)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            with EdfWriter(self.edfplus_data_file, 1) as f:
+                f.setSignalHeader(0, {**self.ch_info_edf, "physical_min": -limit, "physical_max": limit})
+                f.writeSamples([np.zeros(100)])
+        messages = [str(w.message) for w in caught]
+        self.assertEqual(len(messages), 2, messages)
+        self.assertIn("will be truncated to -0.00009,", messages[0])
+        self.assertIn("will be truncated to 0.000099,", messages[1])
+
+        with EdfReader(self.edfplus_data_file) as f:
+            self.assertEqual(f.getPhysicalMinimum(0), -0.00009)
+            self.assertEqual(f.getPhysicalMaximum(0), 0.000099)
+
     def test_physical_limits_losing_integer_digits_raise(self):
         # the sign takes one of the 8 chars, and str(1e17) is only 5 chars long
         for key, value in [("physical_min", -12345678.9), ("physical_min", -1e17), ("physical_max", 1e17)]:
