@@ -1206,6 +1206,14 @@ class EdfWriter:
                     chan["label"], chan["physical_min"], chan["physical_max"]
                 )
             )
+            # edflib only checks this for EDF+/BDF+. In plain EDF/BDF files, all
+            # samples would silently be overwritten with a constant value.
+            if chan["digital_min"] >= chan["digital_max"]:  # type: ignore[operator]
+                raise ValueError(
+                    "In chan {} digital_min {} must be smaller than digital_max {}".format(
+                        chan["label"], chan["digital_min"], chan["digital_max"]
+                    )
+                )
 
         ind = [0 for i in np.arange(len(data_list))]
         notAtEnd = True

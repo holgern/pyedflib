@@ -1685,6 +1685,29 @@ class TestEdfWriter(unittest.TestCase):
             pyedflib.EdfWriter(filename, 1, pad_with="bogus")
         gc.collect()  # triggers __del__ -> close() on the dead object
 
+    def test_digital_min_not_smaller_than_digital_max(self):
+        """Must raise for all file types: edflib itself only checks EDF+/BDF+
+        and silently destroys the signal in plain EDF/BDF files (gh-355)."""
+        for file_type, path in [
+            (pyedflib.FILETYPE_EDF, self.edf_data_file),
+            (pyedflib.FILETYPE_EDFPLUS, self.edfplus_data_file),
+            (pyedflib.FILETYPE_BDF, self.bdf_data_file),
+            (pyedflib.FILETYPE_BDFPLUS, self.bdfplus_data_file),
+        ]:
+            for dmin, dmax in [(100, -100), (5, 5), (40000, 100), (-100, -40000)]:
+                for digital in (True, False):
+                    with self.subTest(file_type=file_type, dmin=dmin, dmax=dmax, digital=digital):
+                        f = pyedflib.EdfWriter(path, 1, file_type=file_type)
+                        try:
+                            f.setSignalHeader(
+                                0, {**self.ch_info_edf, "digital_min": dmin, "digital_max": dmax}
+                            )
+                            data = np.zeros(100, dtype=np.int32 if digital else np.float64)
+                            with self.assertRaisesRegex(ValueError, "digital_min"):
+                                f.writeSamples([data], digital=digital)
+                        finally:
+                            f.close()
+
 
 if __name__ == "__main__":
     # run_module_suite(argv=sys.argv)
