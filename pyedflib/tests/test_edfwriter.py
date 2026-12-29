@@ -1494,6 +1494,21 @@ class TestEdfWriter(unittest.TestCase):
         np.testing.assert_allclose(back[: len(x)], x, atol=1e-3)
         np.testing.assert_allclose(back[len(x) :], -2.5, atol=1e-3)
 
+    def test_pad_with_inverted_physical_range(self):
+        """physical_min can be larger than physical_max."""
+        filename = os.path.join(self.data_dir, "tmp_pad_with_inverted.edf")
+        for pad_with, clipped, n_warnings in [(5, 5, 0), (0, 0, 0), (-3, -3, 0), (6, 5, 1), (-4, -3, 1)]:
+            with self.subTest(pad_with=pad_with):
+                with pyedflib.EdfWriter(filename, 1, pad_with=pad_with) as f:
+                    f.setSignalHeader(0, {"sample_frequency": 10, "physical_min": 5, "physical_max": -3})
+                    with warnings.catch_warnings(record=True) as caught:
+                        warnings.simplefilter("always")
+                        f.writeSamples([np.ones(15)])
+                self.assertEqual(len(caught), n_warnings)
+                with pyedflib.EdfReader(filename) as f:
+                    expected = np.r_[np.ones(15), np.full(5, clipped)]
+                    np.testing.assert_allclose(f.readSignal(0), expected, atol=1e-3)
+
     def test_buffered_writer_pad_with_digital(self):
         """pad_with is interpreted as a digital value when digital=True."""
         fs = 100

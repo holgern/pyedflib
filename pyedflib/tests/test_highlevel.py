@@ -8,6 +8,7 @@ import shutil
 # from numpy.testing import (assert_raises, run_module_suite,
 #                            assert_equal, assert_allclose, assert_almost_equal)
 import unittest
+import warnings
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -297,11 +298,10 @@ class TestHighLevel(unittest.TestCase):
             highlevel.write_edf(self.edfplus_data_file, signals, sheaders, digital=False)
 
         # A small roundoff difference between phys min and values should result in warning
-        # edf_accuracy is calculated as: max_signals / digital_max or min_signals / digital_min
-        #   (whichever is smallest). digital_max = 2^16 / 2
-        edf_accuracy = min(
-            [max(signals[0]) / sheaders[0]["digital_max"], min(signals[0]) / sheaders[0]["digital_min"]]
-        ).astype(np.float16)
+        # edf_accuracy is one digital step
+        edf_accuracy = (max(signals[0]) - min(signals[0])) / (
+            sheaders[0]["digital_max"] - sheaders[0]["digital_min"]
+        )
 
         sheaders[0]["physical_min"] = min(signals[0]) + 0.999 * edf_accuracy
         sheaders[0]["physical_max"] = max(signals[0]) - 0.999 * edf_accuracy
@@ -311,6 +311,85 @@ class TestHighLevel(unittest.TestCase):
 
         # It would be nice to doublecheck the written data in the files here.
         # However, the (rather inaccurate) data rescaling of EDF files makes this tricky.
+
+    def test_write_signals_that_were_read(self):
+        digital = np.array([-32768, 32767, 0, 1, -1] * 40, dtype=np.int32)
+        # 25...221: the largest value is 221.00000000000003 after reading
+        for limits in [(-3200, 3200), (25, 221), (0.1, 0.7), (-0.7, -0.1)]:
+            for pmin, pmax in [limits, limits[::-1]]:  # a negative gain is also valid
+                with self.subTest(physical_min=pmin, physical_max=pmax):
+                    headers = highlevel.make_signal_headers(
+                        ["ch1"], sample_frequency=100, physical_min=pmin, physical_max=pmax
+                    )
+                    highlevel.write_edf(self.edfplus_data_file, [digital], headers, digital=True)
+                    signals, headers, header = highlevel.read_edf(self.edfplus_data_file)
+
+                    with warnings.catch_warnings():
+                        warnings.filterwarnings("ignore", "phys_(min|max) is")  # rounding errors
+                        highlevel.write_edf(self.tmp_testfile + "_again.edf", signals, headers, header)
+                    signals2, headers2, _ = highlevel.read_edf(self.tmp_testfile + "_again.edf")
+                    np.testing.assert_allclose(signals2, signals, atol=abs(pmax - pmin) / 65535)
+                    self.assertEqual(headers2, headers)
+
+    def test_physical_limits_tolerance(self):
+        for pmin, pmax in [(-100, 100), (100, 200), (200, 100)]:
+            signal = np.linspace(min(pmin, pmax), max(pmin, pmax), 200)
+            for extension, dmin, dmax in [
+                (".edf", -32768, 32767),
+                (".edf", 0, 1023),
+                (".bdf", -8388608, 8388607),
+            ]:
+                with self.subTest(physical_min=pmin, physical_max=pmax, digital_max=dmax):
+                    filename = self.tmp_testfile + "_tolerance" + extension
+                    headers = highlevel.make_signal_headers(
+                        ["ch1"],
+                        sample_frequency=100,
+                        physical_min=pmin,
+                        physical_max=pmax,
+                        digital_min=dmin,
+                        digital_max=dmax,
+                    )
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("error")
+                        highlevel.write_edf(filename, [signal], headers)
+
+                    digital_step = abs(pmax - pmin) / (dmax - dmin)
+                    low, high = ("phys_min", "phys_max") if pmin < pmax else ("phys_max", "phys_min")
+                    for sign, message in [
+                        (-1, f"{low} is .*, but signal_min is"),
+                        (1, f"{high} is .*, but signal_max is"),
+                    ]:
+                        with self.assertWarnsRegex(UserWarning, message):
+                            highlevel.write_edf(filename, [signal + sign * 0.9 * digital_step], headers)
+                        with self.assertRaisesRegex(AssertionError, message):
+                            highlevel.write_edf(filename, [signal + sign * 1.1 * digital_step], headers)
+
+    def test_digital_min_not_smaller_than_digital_max(self):
+        signal = np.linspace(-100, 100, 200)
+        headers = highlevel.make_signal_headers(["ch1"], sample_frequency=100)
+        highlevel.write_edf(self.edfplus_data_file, [signal], headers)
+        file_size = os.path.getsize(self.edfplus_data_file)
+
+        for dmin, dmax in [(32767, -32768), (5, 5)]:
+            for limit in (50, 100):  # the signal exceeds the physical limits or not
+                with self.subTest(digital_min=dmin, digital_max=dmax, limit=limit):
+                    headers[0].update(
+                        physical_min=-limit, physical_max=limit, digital_min=dmin, digital_max=dmax
+                    )
+                    with self.assertRaisesRegex(ValueError, "digital_min"):
+                        highlevel.write_edf(self.edfplus_data_file, [signal], headers)
+                    # the existing file is kept
+                    self.assertEqual(os.path.getsize(self.edfplus_data_file), file_size)
+
+    def test_int16_limits(self):
+        # the difference of the limits does not fit in an int16
+        signals = np.array([[-20000, 20000] * 100], dtype=np.int16)
+        highlevel.write_edf_quick(self.edfplus_data_file, signals, sfreq=100)
+        signals2, headers, _ = highlevel.read_edf(self.edfplus_data_file)
+        np.testing.assert_allclose(signals2, signals, atol=1)
+
+        headers[0].update(digital_min=np.int16(-32768), digital_max=np.int16(32767))
+        highlevel.write_edf(self.edfplus_data_file, signals, headers)
 
     def test_read_write_accented(self):
         signals = np.random.rand(3, 256 * 60)  # then rescale to 0-1
