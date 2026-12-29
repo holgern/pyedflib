@@ -1708,6 +1708,90 @@ class TestEdfWriter(unittest.TestCase):
                         finally:
                             f.close()
 
+    def test_write_samples_physical_out_of_range_raises(self):
+        """Physical samples outside [physical_min, physical_max] (beyond one
+        digital step of rounding) or non-finite values must raise ValueError
+        before anything is written across all four file types (gh-359)."""
+        file_cases = (
+            (pyedflib.FILETYPE_EDF, self.edf_data_file, self.ch_info_edf),
+            (pyedflib.FILETYPE_EDFPLUS, self.edfplus_data_file, self.ch_info_edf),
+            (pyedflib.FILETYPE_BDF, self.bdf_data_file, self.ch_info_bdf),
+            (pyedflib.FILETYPE_BDFPLUS, self.bdfplus_data_file, self.ch_info_bdf),
+        )
+        for file_type, path, base_ch in file_cases:
+            ch = {**base_ch, "label": "EEG1", "physical_min": -200.0, "physical_max": 200.0}
+            step = (ch["physical_max"] - ch["physical_min"]) / (ch["digital_max"] - ch["digital_min"])
+            for bad_sample in (500.0, -500.0, 1e8, np.inf, -np.inf, np.nan, 200.0 + 1.5 * step):
+                with self.subTest(file_type=file_type, bad_sample=bad_sample):
+                    with pyedflib.EdfWriter(path, 1, file_type=file_type) as f:
+                        f.setSignalHeader(0, ch)
+                        data = np.zeros(ch["sample_frequency"], dtype=np.float64)
+                        data[0] = bad_sample
+                        with self.assertRaisesRegex(ValueError, "EEG1") as cm:
+                            f.writeSamples([data])
+                        if np.isfinite(bad_sample):
+                            self.assertIn("-200.0", str(cm.exception))
+                            self.assertIn("200.0", str(cm.exception))
+                            self.assertIn(str(bad_sample), str(cm.exception))
+                        self.assertEqual(f._n_records_written, 0)
+
+            # exact bounds and one-digital-step rounding margin are accepted
+            with self.subTest(file_type=file_type, case="bounds_and_rounding"):
+                with pyedflib.EdfWriter(path, 1, file_type=file_type) as f:
+                    f.setSignalHeader(0, ch)
+                    data = np.zeros(ch["sample_frequency"], dtype=np.float64)
+                    data[:4] = (
+                        ch["physical_min"],
+                        ch["physical_max"],
+                        ch["physical_min"] - 0.5 * step,
+                        ch["physical_max"] + 0.5 * step,
+                    )
+                    f.writeSamples([data])
+
+    def test_write_samples_physical_validation_edge_cases(self):
+        """Edge cases for physical range validation in writeSamples (gh-359)."""
+        ch = {**self.ch_info_edf, "label": "EEG1", "physical_min": -200.0, "physical_max": 200.0}
+        step = (ch["physical_max"] - ch["physical_min"]) / (ch["digital_max"] - ch["digital_min"])
+
+        # second channel invalid must prevent writing the valid first channel
+        ch2 = {**ch, "label": "EEG2"}
+        with pyedflib.EdfWriter(self.edf_data_file, 2, file_type=pyedflib.FILETYPE_EDF) as f:
+            f.setSignalHeaders([ch, ch2])
+            good = np.zeros(ch["sample_frequency"], dtype=np.float64)
+            bad = np.full(ch["sample_frequency"], 500.0, dtype=np.float64)
+            with self.assertRaisesRegex(ValueError, "EEG2"):
+                f.writeSamples([good, bad])
+            self.assertEqual(f._n_records_written, 0)
+
+        # inverted physical range (physical_min > physical_max) is valid in EDF
+        ch_inv = {**ch, "physical_min": 200.0, "physical_max": -200.0}
+        with pyedflib.EdfWriter(self.edf_data_file, 1, file_type=pyedflib.FILETYPE_EDF) as f:
+            f.setSignalHeader(0, ch_inv)
+            data = np.zeros(ch_inv["sample_frequency"], dtype=np.float64)
+            data[0] = 500.0
+            with self.assertRaisesRegex(ValueError, "EEG1"):
+                f.writeSamples([data])
+            data[0] = 100.0
+            f.writeSamples([data])
+
+        # empty channel array must not crash validation
+        with pyedflib.EdfWriter(self.edf_data_file, 1, file_type=pyedflib.FILETYPE_EDF) as f:
+            f.setSignalHeader(0, ch)
+            f.writeSamples([np.array([], dtype=np.float64)])
+
+        # buffered writer with pad_with="last": rejected call must not alter state
+        with pyedflib.EdfWriter(
+            self.edf_data_file, 1, file_type=pyedflib.FILETYPE_EDF, buffered=True, pad_with="last"
+        ) as f:
+            f.setSignalHeader(0, ch)
+            f.writeSamples([np.full(50, 12.0, dtype=np.float64)])
+            with self.assertRaisesRegex(ValueError, "EEG1"):
+                f.writeSamples([np.full(50, 500.0, dtype=np.float64)])
+            self.assertEqual(f._last_sample[0], 12.0)
+            self.assertEqual(len(f.sample_buffer[0]), 50)
+        with pyedflib.EdfReader(self.edf_data_file) as r:
+            np.testing.assert_allclose(r.readSignal(0), 12.0, atol=step)
+
 
 if __name__ == "__main__":
     # run_module_suite(argv=sys.argv)
