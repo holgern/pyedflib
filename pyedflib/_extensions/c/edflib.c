@@ -192,7 +192,6 @@ static void edflib_latin12utf8(char *, int);
 static void edflib_remove_padding_trailing_spaces(char *);
 static int edflib_atoi_nonlocalized(const char *);
 static double edflib_atof_nonlocalized(const char *);
-static int edflib_snprint_number_nonlocalized(char *, double, int);
 /*
 static int edflib_sprint_int_number_nonlocalized(char *, int, int, int);
 */
@@ -7082,7 +7081,7 @@ static int edflib_snprint_ll_number_nonlocalized(char *dest, long long q, int mi
   return j;}
 
 
-static int edflib_snprint_number_nonlocalized(char *dest, double val, int sz)
+int edflib_snprint_number_nonlocalized(char *dest, double val, int sz)
 {
   int flag=0, z, i, j=0, q, base = 1000000000;
 

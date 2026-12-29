@@ -357,6 +357,15 @@ int edflib_get_handle(int file_number);
 /* returns -1 if the file is not opened */
 
 
+int edflib_snprint_number_nonlocalized(char *dest, double val, int sz);
+
+/* Writes val to dest in decimal notation with up to 9 decimals, always with a dot as the decimal separator */
+/* This is how the physical minimum and maximum are written to the header, which only keeps the first 8 characters */
+/* sz is the size of dest, including the terminating null character */
+/* The integer part of val must fit in an int */
+/* Returns the number of characters written, without the terminating null character */
+
+
 /*****************  the following functions are used to write files **************************/
 
 

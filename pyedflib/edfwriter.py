@@ -54,6 +54,7 @@ from ._extensions._pyedflib import (
     set_starttime_subsecond,
     set_technician,
     set_transducer,
+    snprint_number_nonlocalized,
     write_annotation_latin1,
     write_annotation_utf8,
     write_digital_samples,
@@ -79,19 +80,16 @@ def check_is_ascii(string: str) -> None:
 
 def _physical_limit_to_str(value: int | float) -> str:
     """
-    Decimal notation of a physical limit, which is what edflib writes to the
-    header. str() switches to scientific notation, e.g. "-1.5e-05".
+    Decimal notation of a physical limit, as edflib writes it to the header.
+
+    The value has to be between -99999999 and 99999999, because edflib casts
+    it to an int.
     """
-    # edflib_snprint_number_nonlocalized formats a double, including for float32 inputs.
-    number = float(value)
-    if not np.isfinite(number) or abs(number) < 1e-9:
-        # Keep the precision warning for tiny values that would become zero.
-        return np.format_float_positional(number, trim="-")
-    magnitude = abs(number) + 1e-12
-    whole = int(magnitude)
-    fraction = int((magnitude - whole) * 1_000_000_000)
-    sign = "-" if number < 0 else ""
-    return f"{sign}{whole}.{fraction:09d}".rstrip("0").rstrip(".")
+    text = snprint_number_nonlocalized(value)
+    if value != 0 and float(text) == 0:
+        # Keep the precision warning for tiny values, which edflib writes as zero.
+        return np.format_float_positional(float(value), trim="-")
+    return text
 
 
 def check_signal_header_correct(
@@ -150,6 +148,15 @@ def check_signal_header_correct(
                 i, label, ch["digital_max"], dmax
             )
         )
+
+    for key, name in (("physical_min", "minimum"), ("physical_max", "maximum")):
+        # this is also False for nan
+        if not -99999999 <= float(ch[key]) <= 99999999:  # type: ignore[arg-type]
+            raise ValueError(
+                f"Physical {name} for channel {i} ({label}) is {ch[key]}, but it must be between -99999999 "
+                "and 99999999, because EDF+ can only save 8 chars. Please convert the signals to another "
+                "dimension (eg uV to mV)"
+            )
 
     pmin = _physical_limit_to_str(ch["physical_min"])  # type: ignore[arg-type]
     pmax = _physical_limit_to_str(ch["physical_max"])  # type: ignore[arg-type]
