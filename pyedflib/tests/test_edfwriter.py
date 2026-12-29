@@ -1170,49 +1170,60 @@ class TestEdfWriter(unittest.TestCase):
                 np.testing.assert_array_equal(reader.readSignal(i, digital=True), signal)
 
     def test_write_digital_samples_of_any_integer_type(self):
-        # 250 samples are two and a half data records
-        signals = np.arange(500).reshape(2, 250) * 16000  # up to 24 bits, for BDF
-        channels = [dict(self.ch_info_bdf, label=label) for label in "ab"]
-        for dtype in (np.int32, np.uint32, np.int64, np.uint64):
-            for buffered in (False, True):
-                with pyedflib.EdfWriter(
-                    self.bdfplus_data_file, 2, file_type=pyedflib.FILETYPE_BDFPLUS, buffered=buffered
-                ) as writer:
-                    writer.setSignalHeaders(channels)
-                    writer.writeSamples([np.array([], dtype=dtype)] * 2, digital=True)
-                    writer.writeSamples(list(signals.astype(dtype)), digital=True)
+        for file_type, path, ch_info in [
+            (pyedflib.FILETYPE_EDF, self.edf_data_file, self.ch_info_edf),
+            (pyedflib.FILETYPE_EDFPLUS, self.edfplus_data_file, self.ch_info_edf),
+            (pyedflib.FILETYPE_BDF, self.bdf_data_file, self.ch_info_bdf),
+            (pyedflib.FILETYPE_BDFPLUS, self.bdfplus_data_file, self.ch_info_bdf),
+        ]:
+            # 250 samples are two and a half data records
+            signals = np.linspace(0, ch_info["digital_max"], 500, dtype=np.int64).reshape(2, 250)
+            channels = [dict(ch_info, label=label) for label in "ab"]
+            for dtype in (np.int32, np.uint32, np.int64, np.uint64):
+                for buffered in (False, True):
+                    with self.subTest(file_type=file_type, dtype=dtype, buffered=buffered):
+                        with pyedflib.EdfWriter(path, 2, file_type=file_type, buffered=buffered) as writer:
+                            writer.setSignalHeaders(channels)
+                            writer.writeSamples([np.array([], dtype=dtype)] * 2, digital=True)
+                            writer.writeSamples(list(signals.astype(dtype)), digital=True)
 
-                with pyedflib.EdfReader(self.bdfplus_data_file) as reader:
-                    for i, signal in enumerate(signals):
-                        written = reader.readSignal(i, digital=True)[: len(signal)]
-                        np.testing.assert_array_equal(written, signal)
+                        with pyedflib.EdfReader(path) as reader:
+                            for i, signal in enumerate(signals):
+                                written = reader.readSignal(i, digital=True)[: len(signal)]
+                                np.testing.assert_array_equal(written, signal)
 
     def test_write_digital_samples_outside_of_digital_range(self):
-        channels = [
-            dict(self.ch_info_edf, label="a"),
-            dict(self.ch_info_edf, label="b", digital_min=-2048, digital_max=2047),
-        ]
-        a, b = np.full(250, 30000), np.arange(50)
-        b[:2] = -2048, 2047  # the limits themselves are allowed
-        # as int32, 2**32 and 2**64 - 1 would be 0 and -1
-        for sample in (np.int16(2048), np.int32(-2049), np.int64(2**32), np.uint64(2**64 - 1)):
-            for buffered in (False, True):
-                with self.subTest(sample=sample, buffered=buffered):
-                    outside = np.zeros(250, dtype=sample.dtype)
-                    outside[-1] = sample
-                    with pyedflib.EdfWriter(
-                        self.edfplus_data_file, 2, buffered=buffered, pad_with="last"
-                    ) as writer:
-                        writer.setSignalHeaders(channels)
-                        writer.writeSamples([a[:50], b], digital=True)
-                        with self.assertRaisesRegex(ValueError, f"chan b .*{sample}"):
-                            writer.writeSamples([a, outside], digital=True)
+        for file_type, path, ch_info, dtype, limit in [
+            (pyedflib.FILETYPE_EDF, self.edf_data_file, self.ch_info_edf, np.int16, 2**11),
+            (pyedflib.FILETYPE_EDFPLUS, self.edfplus_data_file, self.ch_info_edf, np.int16, 2**11),
+            (pyedflib.FILETYPE_BDF, self.bdf_data_file, self.ch_info_bdf, np.int32, 2**19),
+            (pyedflib.FILETYPE_BDFPLUS, self.bdfplus_data_file, self.ch_info_bdf, np.int32, 2**19),
+        ]:
+            channels = [
+                dict(ch_info, label="a"),
+                dict(ch_info, label="b", digital_min=-limit, digital_max=limit - 1),
+            ]
+            a, b = np.full(250, ch_info["digital_max"]), np.arange(50)
+            b[:2] = -limit, limit - 1  # the limits themselves are allowed
+            # as int32, 2**32 and 2**64 - 1 would be 0 and -1
+            for sample in (dtype(limit), np.int32(-limit - 1), np.int64(2**32), np.uint64(2**64 - 1)):
+                for buffered in (False, True):
+                    with self.subTest(file_type=file_type, sample=sample, buffered=buffered):
+                        outside = np.zeros(250, dtype=sample.dtype)
+                        outside[-1] = sample
+                        with pyedflib.EdfWriter(
+                            path, 2, file_type=file_type, buffered=buffered, pad_with="last"
+                        ) as writer:
+                            writer.setSignalHeaders(channels)
+                            writer.writeSamples([a[:50], b], digital=True)
+                            with self.assertRaisesRegex(ValueError, f"chan b .*{sample}"):
+                                writer.writeSamples([a, outside], digital=True)
 
-                    # nothing of the second call is in the file, not even as padding
-                    with pyedflib.EdfReader(self.edfplus_data_file) as reader:
-                        for i, signal in enumerate((a[:50], b)):
-                            written = reader.readSignal(i, digital=True)
-                            np.testing.assert_array_equal(written, np.pad(signal, (0, 50), mode="edge"))
+                        # nothing of the second call is in the file, not even as padding
+                        with pyedflib.EdfReader(path) as reader:
+                            for i, signal in enumerate((a[:50], b)):
+                                written = reader.readSignal(i, digital=True)
+                                np.testing.assert_array_equal(written, np.pad(signal, (0, 50), mode="edge"))
 
     def test_EdfWriter_float_sample_frequency(self):
 
