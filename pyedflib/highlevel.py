@@ -623,9 +623,8 @@ def read_edf_header(edf_file: str, read_annotations: bool = True) -> dict:
         summary["SignalHeaders"] = f.getSignalHeaders()
         summary["channels"] = f.getSignalLabels()
         if read_annotations:
-            annotations = f.read_annotation()
-            annotations = [[float(t) / 10000000, d or -1, x.decode()] for t, d, x in annotations]
-            summary["annotations"] = annotations
+            annotations = f.readAnnotations()
+            summary["annotations"] = [[s, d, a] for s, d, a in zip(*annotations)]
     del f
     return summary
 
