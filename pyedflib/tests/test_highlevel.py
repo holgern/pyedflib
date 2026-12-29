@@ -159,6 +159,20 @@ class TestHighLevel(unittest.TestCase):
         _signals2, _signal_header2s, header2 = highlevel.read_edf(self.edfplus_data_file)
         self.assertEqual(header["annotations"], header2["annotations"])
 
+    def test_anonymize_keeps_annotation_before_start(self):
+        annotations = [[-2.0, 12.0, "Apnea"], [16.0, 1.0, "Marker"]]
+        file = self.tmp_testfile + "_before_start.edf"
+        outfile = self.tmp_testfile + "_before_start_anonymized.edf"
+        signals = np.random.rand(1, 256 * 20) * 200
+        signal_headers = highlevel.make_signal_headers(["Flow"])
+        header = highlevel.make_header()
+        header["annotations"] = annotations
+        highlevel.write_edf(file, signals, signal_headers, header)
+        self.assertEqual(highlevel.read_edf_header(file)["annotations"], annotations)
+
+        highlevel.anonymize_edf(file, new_file=outfile)
+        self.assertEqual(highlevel.read_edf_header(outfile)["annotations"], annotations)
+
     def test_read_header_annotations(self):
         # durations used to come back as bytes, unlike in read_edf()
         file = self.tmp_testfile + "_header_annotations.edf"
