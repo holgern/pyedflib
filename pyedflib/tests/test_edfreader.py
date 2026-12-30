@@ -454,6 +454,21 @@ class TestEdfReader(unittest.TestCase):
             _ann_time, _ann_duration, ann_text = f.readAnnotations()
             self.assertEqual(ann_text[2], "中文测试八个字")
 
+    def test_failed_open_does_not_close_other_file(self):
+        """a reader that failed to open used to close the first open file"""
+        invalid_file = os.path.join(os.path.dirname(self.edf_data_file), "tmp_invalid.edf")
+        with open(invalid_file, "wb") as f:
+            f.write(b"not an EDF file")
+
+        with pyedflib.EdfReader(self.edf_data_file) as f:
+            expected = f.readSignal(0)
+            for path in ("does_not_exist.edf", invalid_file, self.edf_data_file):
+                with self.subTest(path=path):
+                    with self.assertRaises(OSError):
+                        pyedflib.EdfReader(path)
+                    gc.collect()
+                    np.testing.assert_array_equal(f.readSignal(0), expected)
+
 
 if __name__ == "__main__":
     # run_module_suite(argv=sys.argv)
