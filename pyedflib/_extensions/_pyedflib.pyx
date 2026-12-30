@@ -41,6 +41,7 @@ open_errors = {
     EDFLIB_NUMBER_OF_SIGNALS_INVALID   : "The number of signals is invalid",
     EDFLIB_FILE_IS_DISCONTINUOUS       : "The file is discontinuous and cannot be read",
     EDFLIB_INVALID_READ_ANNOTS_VALUE   : "an annotation value could not be read",
+    EDFLIB_INVALID_CHECK_SIZE_VALUE    : "invalid value for check_file_size",
     EDFLIB_FILE_ERRORS_STARTDATE      : "the file is not EDF(+) or BDF(+) compliant, the startdate is incorrect, it might contain incorrect characters, such as ':' instead of '.'",
     EDFLIB_FILE_ERRORS_STARTTIME      : "the file is not EDF(+) or BDF(+) compliant, the starttime is incorrect, it might contain incorrect characters, such as ':' instead of '.'",
     EDFLIB_FILE_ERRORS_NUMBER_SIGNALS : "the file is not EDF(+) or BDF(+) compliant (number of signals)",
