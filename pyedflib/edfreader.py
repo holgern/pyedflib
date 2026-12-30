@@ -24,7 +24,6 @@ __all__ = [
     "DO_NOT_READ_ANNOTATIONS",
     "READ_ALL_ANNOTATIONS",
     "READ_ANNOTATIONS",
-    "REPAIR_FILE_SIZE_IF_WRONG",
     "EdfReader",
 ]
 
@@ -34,7 +33,6 @@ READ_ALL_ANNOTATIONS = 2
 
 CHECK_FILE_SIZE = 0
 DO_NOT_CHECK_FILE_SIZE = 1
-REPAIR_FILE_SIZE_IF_WRONG = 2
 
 
 def _debug_parse_header(filename: str, printout=True) -> None:  # pragma: no cover

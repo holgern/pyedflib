@@ -454,6 +454,19 @@ class TestEdfReader(unittest.TestCase):
             _ann_time, _ann_duration, ann_text = f.readAnnotations()
             self.assertEqual(ann_text[2], "中文测试八个字")
 
+    def test_invalid_check_file_size(self):
+        """an unknown check_file_size raises and leaves the file alone, see #360"""
+        path = os.path.join(os.path.dirname(self.edf_data_file), "tmp_damaged_header.edf")
+        with open(self.edf_data_file, "rb") as f:
+            content = b"1" + f.read()[1:]
+        with open(path, "wb") as f:
+            f.write(content)
+
+        with self.assertRaisesRegex(OSError, "invalid value for check_file_size"):
+            pyedflib.EdfReader(path, check_file_size=2)
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), content)
+
 
 if __name__ == "__main__":
     # run_module_suite(argv=sys.argv)

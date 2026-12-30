@@ -178,7 +178,6 @@ static struct edfhdrblock *hdrlist[EDFLIB_MAXFILES];
 
 
 static struct edfhdrblock * edflib_check_edf_file(FILE *, int *, int);
-static int edflib_repair_file_size(const char *path, struct edfhdrblock *edfhdr);
 static int edflib_is_integer_number(char *);
 static int edflib_is_number(char *);
 static long long edflib_get_long_duration(char *);
@@ -285,7 +284,7 @@ int edfopen_file_readonly(const char *path, struct edf_hdr_struct *edfhdr, int r
     return -1;
   }
 
-  if(check_file_size>2)
+  if(check_file_size>1)
   {
     edfhdr->filetype = EDFLIB_INVALID_CHECK_SIZE_VALUE;
 
@@ -323,16 +322,6 @@ int edfopen_file_readonly(const char *path, struct edf_hdr_struct *edfhdr, int r
   }
 
   hdr = edflib_check_edf_file(file, &edf_error,check_file_size);
-  if (hdr==NULL && edf_error == EDFLIB_FILE_CONTAINS_FORMAT_ERRORS && check_file_size == EDFLIB_REPAIR_FILE_SIZE_IF_WRONG)
-  {
-    hdr = edflib_check_edf_file(file, &edf_error, EDFLIB_DO_NOT_CHECK_FILE_SIZE);
-    fclose(file);
-    edflib_repair_file_size(path, hdr);
-    free(hdr->edfparam);
-    free(hdr);
-    file = fopeno(path, "rb");
-    hdr = edflib_check_edf_file(file, &edf_error, EDFLIB_CHECK_FILE_SIZE);
-  }
 
   if(hdr==NULL)
   {
@@ -2890,25 +2879,6 @@ static long long edflib_get_long_duration(char *str)
 int edflib_version(void)
 {
   return EDFLIB_VERSION;
-}
-
-int edflib_repair_file_size(const char *path, struct edfhdrblock *edfhdr)
-{
-  int p;
-  FILE *file;
-
-  file = fopeno(path, "wb");
-  if(edfhdr->datarecords<100000000LL)
-  {
-    fseeko(file, 236LL, SEEK_SET);
-    p = edflib_fprint_int_number_nonlocalized(file, (int)(edfhdr->datarecords), 0, 0);
-    if(p < 2)
-    {
-      fputc(' ', file);
-    }
-  }
-  fclose(file);
-  return 0;
 }
 
 static int edflib_get_annotations(struct edfhdrblock *edfhdr, int hdl, int read_annotations)
