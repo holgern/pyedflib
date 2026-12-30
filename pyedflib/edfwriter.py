@@ -1046,6 +1046,9 @@ class EdfWriter:
         signals in the file, the order of calling this function must be: signal 0, signal 1, signal 2,
         signal 3, signal 0, signal 1, signal 2, etc.
 
+        Samples outside ``[physical_min, physical_max]`` are silently clipped by EDFlib
+        (and very large or non-finite values may overflow to an integer bound).
+
         All parameters must be already written into the bdf/edf-file.
         """
         return self._count_record(write_physical_samples(self.handle, data))
@@ -1073,6 +1076,9 @@ class EdfWriter:
         The number of samples written is equal to the sum of the samplefrequencies of all signals
         Size of buf should be equal to or bigger than sizeof(double) multiplied by the sum of the samplefrequencies of all signals
         Returns 0 on success, otherwise -1
+
+        Samples outside ``[physical_min, physical_max]`` are silently clipped by EDFlib
+        (and very large or non-finite values may overflow to an integer bound).
 
         All parameters must be already written into the bdf/edf-file.
         """
@@ -1132,6 +1138,10 @@ class EdfWriter:
         If digital is True, digital signals (as directly from the ADC) will be expected.
         (e.g. int16 from 0 to 2048)
 
+        When digital is False, raises ValueError before writing if any sample is
+        non-finite (NaN or inf) or falls outside ``[physical_min, physical_max]``
+        by more than one digital step.
+
         If the writer was created with buffered=True, data blocks of arbitrary
         size are accepted: samples are buffered internally and only complete
         data records are committed to file. The remainder is written (padded
@@ -1165,6 +1175,55 @@ class EdfWriter:
         ):
             raise TypeError(f"Digital = True requires an integer pad_with, got {self.pad_with!r}")
 
+        # Check that all channels have valid physical/digital limits before
+        # updating writer state or writing anything to disk.
+        for chan in self.channels:
+            assert chan["physical_min"] != chan["physical_max"], (
+                "In chan {} physical_min {} should be different from physical_max {}".format(
+                    chan["label"], chan["physical_min"], chan["physical_max"]
+                )
+            )
+            # edflib only checks this for EDF+/BDF+. In plain EDF/BDF files, all
+            # samples would silently be overwritten with a constant value.
+            if chan["digital_min"] >= chan["digital_max"]:  # type: ignore[operator]
+                raise ValueError(
+                    "In chan {} digital_min {} must be smaller than digital_max {}".format(
+                        chan["label"], chan["digital_min"], chan["digital_max"]
+                    )
+                )
+
+        if self.buffered and self._buffered_digital is not None and self._buffered_digital != digital:
+            raise TypeError(
+                "Cannot mix digital and physical samples in "
+                "buffered mode (previous calls used digital="
+                f"{self._buffered_digital})"
+            )
+
+        # Reject non-finite or out-of-range physical samples before edflib
+        # silently clips or overflows them to int (gh-359). Allow one digital
+        # step for floating-point rounding on round-tripped EDF data.
+        if not digital:
+            for chan, data in zip(self.channels, data_list):
+                if len(data) == 0:
+                    continue
+                if not np.all(np.isfinite(data)):
+                    raise ValueError(
+                        f"In chan {chan['label']} samples contain non-finite values (NaN or inf)"
+                    )
+                pmin = float(chan["physical_min"])  # type: ignore[arg-type]
+                pmax = float(chan["physical_max"])  # type: ignore[arg-type]
+                dmin = int(chan["digital_min"])  # type: ignore[arg-type]
+                dmax = int(chan["digital_max"])  # type: ignore[arg-type]
+                low, high = (pmin, pmax) if pmin < pmax else (pmax, pmin)
+                step = (high - low) / (dmax - dmin)
+                sig_min = float(np.min(data))
+                sig_max = float(np.max(data))
+                if sig_min < low - step or sig_max > high + step:
+                    raise ValueError(
+                        f"In chan {chan['label']} sample range [{sig_min}, {sig_max}] "
+                        f"is outside physical range [{low}, {high}]"
+                    )
+
         # remember the most recent sample of each channel for pad_with='last'
         for i, channel in enumerate(data_list):
             if len(channel) > 0:
@@ -1186,34 +1245,12 @@ class EdfWriter:
         if self.buffered:
             if self._buffered_digital is None:
                 self._buffered_digital = digital
-            elif self._buffered_digital != digital:
-                raise TypeError(
-                    "Cannot mix digital and physical samples in "
-                    "buffered mode (previous calls used digital="
-                    f"{self._buffered_digital})"
-                )
             # prepend samples left over from previous writeSamples() calls
             if any(len(buf) > 0 for buf in self.sample_buffer):
                 data_list = [
                     np.concatenate([buf, data]) if len(buf) > 0 else data
                     for buf, data in zip(self.sample_buffer, data_list)
                 ]
-
-        # Check that all channels have different physical_minimum and physical_maximum
-        for chan in self.channels:
-            assert chan["physical_min"] != chan["physical_max"], (
-                "In chan {} physical_min {} should be different from physical_max {}".format(
-                    chan["label"], chan["physical_min"], chan["physical_max"]
-                )
-            )
-            # edflib only checks this for EDF+/BDF+. In plain EDF/BDF files, all
-            # samples would silently be overwritten with a constant value.
-            if chan["digital_min"] >= chan["digital_max"]:  # type: ignore[operator]
-                raise ValueError(
-                    "In chan {} digital_min {} must be smaller than digital_max {}".format(
-                        chan["label"], chan["digital_min"], chan["digital_max"]
-                    )
-                )
 
         ind = [0 for i in np.arange(len(data_list))]
         notAtEnd = True
