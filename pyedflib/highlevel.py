@@ -390,12 +390,11 @@ def read_edf(
         ch_names = [ch_names]
 
     with pyedflib.EdfReader(edf_file) as f:
-        # see which channels we want to load
-        available_chs = [ch.upper() for ch in f.getSignalLabels()]
         n_chrs = f.signals_in_file
 
         # find out which number corresponds to which channel
         if ch_names is not None:
+            available_chs = [ch.upper() for ch in f.getSignalLabels()]
             ch_nrs = []
             for ch in ch_names:
                 if ch.upper() not in available_chs:
@@ -414,7 +413,7 @@ def read_edf(
 
         # load headers, signal information and
         header = f.getHeader()
-        signal_headers = [f.getSignalHeaders()[c] for c in ch_nrs]
+        signal_headers = [f.getSignalHeader(c) for c in ch_nrs]
 
         # add annotations to header
         annotations = f.readAnnotations()
