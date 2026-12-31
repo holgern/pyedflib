@@ -1314,15 +1314,15 @@ class EdfWriter:
                 DeprecationWarning,
                 stacklevel=2,
             )
-            if isinstance(description, bytes):
-                description = description.decode(str_format)
+        if isinstance(description, bytes):
+            description = description.decode(str_format or "utf_8")
 
         duration = np.round(duration_in_seconds * 10000) if duration_in_seconds >= 0 else -1
         res = write_annotation_utf8(
             self.handle,
             np.round(onset_in_seconds * 10000).astype(np.int64),
             np.int64(duration),
-            du(description),
+            description.encode("utf_8"),
         )
         if res >= 0:
             self._n_annotations_written += 1

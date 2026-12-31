@@ -1790,6 +1790,10 @@ class TestEdfWriter(unittest.TestCase):
                             [w.category for w in caught], [DeprecationWarning] * (str_format is not None)
                         )
 
+                # these bytes are not UTF-8, writing them would make the file invalid
+                with self.assertRaises(UnicodeDecodeError):
+                    f.writeAnnotation(0, -1, text.encode("latin1"))
+
         with EdfReader(self.edfplus_data_file) as f:
             _, duration, texts = f.readAnnotations()
         expected = [d if isinstance(d, str) else text for d, _ in cases]
