@@ -7,6 +7,7 @@
 
 import math
 import numbers
+import unicodedata
 import warnings
 from collections.abc import Callable
 from datetime import date, datetime
@@ -172,11 +173,24 @@ def check_signal_header_correct(
 
 
 def du(x: str | bytes) -> bytes:
-    """encode string to unicode"""
+    """
+    encode a header field for edflib
+
+    Header fields can only contain ASCII. edflib replaces the accented letters
+    and symbols of Windows-1252 (Latin-1) by similar ASCII characters, e.g.
+    "ü" by "u" and "µ" by "u". For other characters, the accents are removed
+    here. If this is not possible, "?" is written.
+    """
     if isinstance(x, bytes):
         return x
-    else:
-        return x.encode("utf_8")
+    encoded = b""
+    # the Greek letter mu is often used instead of the micro sign, which is in Latin-1
+    for char in unicodedata.normalize("NFC", x).replace("\N{GREEK SMALL LETTER MU}", "\N{MICRO SIGN}"):
+        try:
+            encoded += char.encode("cp1252")
+        except UnicodeEncodeError:
+            encoded += unicodedata.normalize("NFKD", char)[0].encode("cp1252", "replace")
+    return encoded
 
 
 def _set(setter: Callable[..., int], handle: int, *args: Any) -> None:
