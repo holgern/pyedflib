@@ -1293,13 +1293,13 @@ class EdfWriter:
         onset_in_seconds: int | float,
         duration_in_seconds: int | float,
         description: str,
-        str_format: str = "utf_8",
+        str_format: str | None = None,
     ) -> int:
         """
         Writes an annotation/event to the file
 
         The description is always written as UTF-8, as required by EDF+/BDF+.
-        The parameter str_format is deprecated and only kept for compatibility.
+        The parameter str_format is deprecated and will be removed.
         """
         if self.file_type in [FILETYPE_EDF, FILETYPE_BDF]:
             raise TypeError("Trying to write annotation to EDF/BDF, must use EDF+/BDF+")
@@ -1307,9 +1307,9 @@ class EdfWriter:
         if isinstance(duration_in_seconds, bytes):
             duration_in_seconds = float(duration_in_seconds)
 
-        if str_format.lower().replace("-", "_") not in ("utf_8", "utf8"):
+        if str_format is not None:
             warnings.warn(
-                "Parameter 'str_format' is deprecated, annotations are always written as UTF-8. "
+                "Parameter 'str_format' is deprecated and will be removed, annotations are always written as UTF-8. "
                 "Decode descriptions in other encodings first, e.g. with description.decode('latin1').",
                 DeprecationWarning,
                 stacklevel=2,

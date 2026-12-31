@@ -1768,28 +1768,31 @@ class TestEdfWriter(unittest.TestCase):
         # "utf-8" and "latin1" used to cut off characters, or raise for non-latin1 text
         text = "Müller é"
         cases = [
-            (text, "utf_8", False),
-            (text, "utf-8", False),
-            ("中文 €", "UTF-8", False),
-            (text.encode("utf-8"), "utf_8", False),
-            (text, "latin1", True),
-            ("中文 €", "latin1", True),
-            (text.encode("latin1"), "latin1", True),
+            (text, None),
+            ("中文 €", None),
+            (text.encode("utf-8"), None),
+            (text, "utf_8"),
+            (text, "utf-8"),
+            (text, "latin1"),
+            ("中文 €", "latin1"),
+            (text.encode("latin1"), "latin1"),
         ]
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             with EdfWriter(self.edfplus_data_file, 1) as f:
                 f.setSignalHeader(0, self.ch_info_edf)
                 f.writeSamples([np.zeros(100 * len(cases))])
-                for i, (description, str_format, deprecated) in enumerate(cases):
+                for i, (description, str_format) in enumerate(cases):
                     with self.subTest(description=description, str_format=str_format):
                         caught.clear()
                         self.assertEqual(f.writeAnnotation(i, 0.5, description, str_format=str_format), 0)
-                        self.assertEqual([w.category for w in caught], [DeprecationWarning] * deprecated)
+                        self.assertEqual(
+                            [w.category for w in caught], [DeprecationWarning] * (str_format is not None)
+                        )
 
         with EdfReader(self.edfplus_data_file) as f:
             _, duration, texts = f.readAnnotations()
-        expected = [d if isinstance(d, str) else text for d, _, _ in cases]
+        expected = [d if isinstance(d, str) else text for d, _ in cases]
         self.assertEqual(list(texts), expected)
         np.testing.assert_allclose(duration, 0.5)
 
