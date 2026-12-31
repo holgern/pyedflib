@@ -54,7 +54,6 @@ from ._extensions._pyedflib import (
     set_starttime_subsecond,
     set_technician,
     set_transducer,
-    write_annotation_latin1,
     write_annotation_utf8,
     write_digital_samples,
     write_digital_short_samples,
@@ -1294,10 +1293,13 @@ class EdfWriter:
         onset_in_seconds: int | float,
         duration_in_seconds: int | float,
         description: str,
-        str_format: str = "utf_8",
+        str_format: str | None = None,
     ) -> int:
         """
         Writes an annotation/event to the file
+
+        The description is always written as UTF-8, as required by EDF+/BDF+.
+        The parameter str_format is deprecated and will be removed.
         """
         if self.file_type in [FILETYPE_EDF, FILETYPE_BDF]:
             raise TypeError("Trying to write annotation to EDF/BDF, must use EDF+/BDF+")
@@ -1305,34 +1307,23 @@ class EdfWriter:
         if isinstance(duration_in_seconds, bytes):
             duration_in_seconds = float(duration_in_seconds)
 
-        if str_format == "utf_8":
-            if duration_in_seconds >= 0:
-                res = write_annotation_utf8(
-                    self.handle,
-                    np.round(onset_in_seconds * 10000).astype(np.int64),
-                    np.round(duration_in_seconds * 10000).astype(int),
-                    du(description),
-                )
-            else:
-                res = write_annotation_utf8(
-                    self.handle, np.round(onset_in_seconds * 10000).astype(np.int64), -1, du(description)
-                )
-        elif duration_in_seconds >= 0:
-            # FIX: description must be bytes. string will fail in u function
-            res = write_annotation_latin1(
-                self.handle,
-                np.round(onset_in_seconds * 10000).astype(np.int64),
-                np.round(duration_in_seconds * 10000).astype(int),
-                description.encode("latin1"),
+        if str_format is not None:
+            warnings.warn(
+                "Parameter 'str_format' is deprecated and will be removed, annotations are always written as UTF-8. "
+                "Decode descriptions in other encodings first, e.g. with description.decode('latin1').",
+                DeprecationWarning,
+                stacklevel=2,
             )
-        else:
-            # FIX: description must be bytes. string will fail in u function
-            res = write_annotation_latin1(
-                self.handle,
-                np.round(onset_in_seconds * 10000).astype(np.int64),
-                -1,
-                description.encode("latin1"),
-            )
+        if isinstance(description, bytes):
+            description = description.decode(str_format or "utf_8")
+
+        duration = np.round(duration_in_seconds * 10000) if duration_in_seconds >= 0 else -1
+        res = write_annotation_utf8(
+            self.handle,
+            np.round(onset_in_seconds * 10000).astype(np.int64),
+            np.int64(duration),
+            description.encode("utf_8"),
+        )
         if res >= 0:
             self._n_annotations_written += 1
         return res
