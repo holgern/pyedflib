@@ -63,6 +63,9 @@ from ._extensions._pyedflib import (
 
 __all__ = ["EdfWriter"]
 
+# EDFLIB_WRITE_MAX_ANNOTATION_LEN in edflib.c
+MAX_ANNOTATION_BYTES = 40
+
 
 def check_is_ascii(string: str) -> None:
     """according to the EDF+ specifications, only ASCII chars in ordeal
@@ -1299,6 +1302,7 @@ class EdfWriter:
         Writes an annotation/event to the file
 
         The description is always written as UTF-8, as required by EDF+/BDF+.
+        At most 40 bytes of it can be written, the rest is cut off with a warning.
         The parameter str_format is deprecated and will be removed.
         """
         if self.file_type in [FILETYPE_EDF, FILETYPE_BDF]:
@@ -1316,13 +1320,22 @@ class EdfWriter:
             )
         if isinstance(description, bytes):
             description = description.decode(str_format or "utf_8")
+        encoded = description.encode("utf_8")
+        if len(encoded) > MAX_ANNOTATION_BYTES:
+            # do not cut inside of a character, the whole description would not be valid UTF-8
+            shortened = encoded[:MAX_ANNOTATION_BYTES].decode("utf_8", "ignore")
+            warnings.warn(
+                f'Annotation "{description}" is longer than {MAX_ANNOTATION_BYTES} bytes '
+                f'and will be truncated to "{shortened}"'
+            )
+            encoded = shortened.encode("utf_8")
 
         duration = np.round(duration_in_seconds * 10000) if duration_in_seconds >= 0 else -1
         res = write_annotation_utf8(
             self.handle,
             np.round(onset_in_seconds * 10000).astype(np.int64),
             np.int64(duration),
-            description.encode("utf_8"),
+            encoded,
         )
         if res >= 0:
             self._n_annotations_written += 1
