@@ -822,7 +822,8 @@ def anonymize_edf(
          The filename of the anonymized file. If None, the input filename
          appended with '_anonymized' is used. Defaults to None.
     to_remove : list of str
-        List of attributes to overwrite in the `edf_file`. Defaults to
+        List of attributes to overwrite in the `edf_file`. A ValueError is
+        raised if one of them is not a header field. Defaults to
         ['patientname', 'birthdate'].
     new_values : list of str
         List of values used for overwriting the attributes specified in
@@ -849,8 +850,16 @@ def anonymize_edf(
 
     signals, signal_headers, header = read_edf(edf_file, digital=True, verbose=verbose)
 
+    # a misspelled field would silently stay in the file
+    unknown = [attr for attr in to_remove if attr not in header]
+    if unknown:
+        raise ValueError(f"{unknown} are not header fields, must be in {list(header)}")
+
     for new_val, attr in zip(new_values, to_remove):
         header[attr] = new_val
+    # only "sex" is written, "gender" is its deprecated name
+    if "gender" in to_remove and "sex" not in to_remove:
+        header["sex"] = header["gender"]
 
     write_edf(new_file, signals, signal_headers, header, digital=True)
     if verify:
