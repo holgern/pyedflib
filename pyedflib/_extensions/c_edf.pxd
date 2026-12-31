@@ -94,6 +94,7 @@ cdef extern from "c/edflib.h":
     int edflib_is_file_used(const char *)
     int edflib_get_number_of_open_files()
     int edflib_get_handle(int)
+    int edflib_snprint_number_nonlocalized(char *, double, int)
     int edfwrite_digital_short_samples(int , short *)
     int edf_blockwrite_digital_short_samples(int, short *)
     int edf_blockwrite_digital_3byte_samples(int , void *)

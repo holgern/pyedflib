@@ -14,7 +14,8 @@ __all__ = ['lib_version', 'CyEdfReader', 'set_patientcode', 'set_starttime_subse
            'set_prefilter', 'seek', 'set_startdatetime' ,'set_datarecord_duration',
            'set_number_of_annotation_signals', 'open_errors', 'FILETYPE_EDFPLUS',
            'FILETYPE_EDF','FILETYPE_BDF','FILETYPE_BDFPLUS', 'write_errors', 'get_number_of_open_files',
-           'get_handle', 'is_file_used', 'blockwrite_digital_short_samples', 'write_digital_short_samples']
+           'get_handle', 'is_file_used', 'blockwrite_digital_short_samples', 'write_digital_short_samples',
+           'snprint_number_nonlocalized']
 
 
 #from c_edf cimport *
@@ -514,6 +515,16 @@ def get_handle(file_number):
 def is_file_used(path):
     path_byte = path.encode('utf_8','strict')
     return c_edf.edflib_is_file_used(path_byte)
+
+def snprint_number_nonlocalized(double value):
+    """
+    Decimal notation of a number, as edflib writes it to the header.
+
+    The integer part of the value must fit in a C int.
+    """
+    cdef char dest[128]
+    cdef int length = c_edf.edflib_snprint_number_nonlocalized(dest, value, sizeof(dest))
+    return dest[:length].decode('ascii')
 
 # so you can use the same name if defining a python only function
 def set_physical_maximum(handle, edfsignal, phys_max):

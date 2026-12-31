@@ -1157,6 +1157,80 @@ class TestEdfWriter(unittest.TestCase):
                 data = np.ones(100) * 0.1
                 f.writePhysicalSamples(data)
 
+    def test_small_physical_limits_warn_about_truncation(self):
+        # str(-1.5e-05) has 8 chars, but the header can only hold "-0.00001"
+        limits = {"physical_min": -1.5e-05, "physical_max": 2.123456e-05}
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            with EdfWriter(self.edfplus_data_file, 1) as f:
+                f.setSignalHeader(0, {**self.ch_info_edf, **limits})
+                f.writeSamples([np.zeros(100)])
+        messages = [str(w.message) for w in caught]
+        self.assertEqual(len(messages), 2, messages)
+        self.assertIn("will be truncated to -0.00001,", messages[0])
+        self.assertIn("will be truncated to 0.000021,", messages[1])
+
+        with EdfReader(self.edfplus_data_file) as f:
+            self.assertEqual(f.getPhysicalMinimum(0), -0.00001)
+            self.assertEqual(f.getPhysicalMaximum(0), 0.000021)
+
+    def test_float32_physical_limits_warn_about_truncation(self):
+        # Both limits look like they fit when formatted at single precision.
+        limit = np.float32(0.0001)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            with EdfWriter(self.edfplus_data_file, 1) as f:
+                f.setSignalHeader(0, {**self.ch_info_edf, "physical_min": -limit, "physical_max": limit})
+                f.writeSamples([np.zeros(100)])
+        messages = [str(w.message) for w in caught]
+        self.assertEqual(len(messages), 2, messages)
+        self.assertIn("will be truncated to -0.00009,", messages[0])
+        self.assertIn("will be truncated to 0.000099,", messages[1])
+
+        with EdfReader(self.edfplus_data_file) as f:
+            self.assertEqual(f.getPhysicalMinimum(0), -0.00009)
+            self.assertEqual(f.getPhysicalMaximum(0), 0.000099)
+
+    def test_physical_limits_losing_integer_digits_raise(self):
+        # the sign takes one of the 8 chars
+        for value in [-12345678.9, -12345678]:
+            with self.subTest(value=value):
+                with EdfWriter(self.edfplus_data_file, 1) as f:
+                    with self.assertRaisesRegex(ValueError, "critical precision loss"):
+                        f.setSignalHeader(0, {**self.ch_info_edf, "physical_min": value})
+
+    def test_physical_limits_out_of_range_raise(self):
+        # str() of these has at most 5 chars
+        for value in [1e17, -1e17, np.nan, np.inf, -np.inf]:
+            for key in ["physical_min", "physical_max"]:
+                with self.subTest(key=key, value=value):
+                    with EdfWriter(self.edfplus_data_file, 1) as f:
+                        with self.assertRaisesRegex(ValueError, "must be between -99999999 and 99999999"):
+                            f.setSignalHeader(0, {**self.ch_info_edf, key: value})
+
+    def test_tiny_physical_limits_warn_about_truncation(self):
+        # edflib writes these as 0 or -0
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            with EdfWriter(self.edfplus_data_file, 1) as f:
+                f.setSignalHeader(0, {**self.ch_info_edf, "physical_min": -1e-10, "physical_max": 1e-10})
+        messages = [str(w.message) for w in caught]
+        self.assertEqual(len(messages), 2, messages)
+        self.assertIn("is -0.0000000001, which has 13 chars", messages[0])
+        self.assertIn("is 0.0000000001, which has 12 chars", messages[1])
+
+    def test_physical_limits_that_fit_do_not_warn(self):
+        for pmin, pmax in [(-9999999.0, 99999999.0), (-100000.0, 1000000.0), (-0.00002, 0.000015)]:
+            with self.subTest(pmin=pmin, pmax=pmax):
+                with warnings.catch_warnings():
+                    warnings.simplefilter("error")
+                    with EdfWriter(self.edfplus_data_file, 1) as f:
+                        f.setSignalHeader(0, {**self.ch_info_edf, "physical_min": pmin, "physical_max": pmax})
+                        f.writeSamples([np.zeros(100)])
+                with EdfReader(self.edfplus_data_file) as f:
+                    self.assertEqual(f.getPhysicalMinimum(0), pmin)
+                    self.assertEqual(f.getPhysicalMaximum(0), pmax)
+
     def test_write_strided_channels_with_different_sample_frequencies(self):
         samples = np.arange(8, dtype=np.int32)
         signals = [samples, samples[::2]]
