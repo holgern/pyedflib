@@ -348,6 +348,33 @@ class TestHighLevel(unittest.TestCase):
         self.assertEqual(header["patientname"], "Hans Muller")
         self.assertEqual(header["technician"], "Mr. Spotty")
 
+    def test_anonymize_gender_and_unknown_fields(self):
+        header = highlevel.make_header(patientname="name", sex="Male")
+        signal_headers = highlevel.make_signal_headers(["ch0"])
+        highlevel.write_edf(self.personalized, np.random.rand(1, 256), signal_headers, header)
+
+        for to_remove, new_values, sex in [
+            (["gender"], [""], ""),
+            (["gender"], ["Female"], "Female"),
+            (["sex"], [""], ""),
+            (["gender", "sex"], ["", "Female"], "Female"),
+            (["patientname"], ["x"], "Male"),
+        ]:
+            highlevel.anonymize_edf(
+                self.personalized, new_file=self.anonymized, to_remove=to_remove, new_values=new_values
+            )
+            self.assertEqual(highlevel.read_edf_header(self.anonymized)["sex"], sex)
+
+        os.remove(self.anonymized)
+        with self.assertRaisesRegex(ValueError, "patient_name"):
+            highlevel.anonymize_edf(
+                self.personalized,
+                new_file=self.anonymized,
+                to_remove=["patient_name", "birthdate"],
+                new_values=["x", ""],
+            )
+        self.assertFalse(os.path.exists(self.anonymized))
+
     def test_anonymize(self):
 
         header = highlevel.make_header(
