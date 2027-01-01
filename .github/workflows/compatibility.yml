@@ -1,0 +1,29 @@
+name: Compatibility with other EDF packages
+# Exchanges files between pyedflib and the latest releases of other EDF packages.
+# Only runs on demand. Failures are expected: every package runs every test, so they show
+# which features do not work with which package. See the list at the end of the test log.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup Python
+      uses: actions/setup-python@v7
+      with:
+        python-version: '3.14'
+    - name: Install packages
+      run: pip install -e . --group compatibility
+    - name: Show versions of the tested packages
+      run: pip list | grep -iE "^(pyedflib|edfio|edfplus|mne|edflib-python|wfdb|numpy) "
+    - name: Run compatibility tests
+      run: python -m pytest pyedflib/tests/compatibility -v -rf --tb=short --basetemp=compatibility_files
+    - name: Upload the written files if a test failed
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: compatibility-files
+        path: compatibility_files
+        if-no-files-found: ignore
