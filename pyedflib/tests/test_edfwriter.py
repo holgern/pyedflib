@@ -1293,6 +1293,34 @@ class TestEdfWriter(unittest.TestCase):
             self.assertEqual(len(annotations[0]), 48)
             np.testing.assert_array_equal(annotations[0], np.arange(0, 342000, 3600 * 2))
 
+    def test_header_non_ascii(self):
+        """non-ASCII characters in header fields are replaced by similar ASCII characters"""
+        for text, expected in [
+            ("Müller", "Muller"),
+            ("José Núñez", "Jose Nunez"),
+            ("Şükrü Öğe", "Sukru Oge"),
+            ("Mu\u0308ller", "Muller"),
+            ("Иван", "????"),
+            ("ü" * 20, "u" * 20),
+        ]:
+            with pyedflib.EdfWriter(self.edf_data_file, 1, file_type=pyedflib.FILETYPE_EDFPLUS) as f:
+                f.setSignalHeader(0, {**self.ch_info_edf, "transducer": text})
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    f.setPatientName(text)
+                f.writeSamples([np.zeros(200)])
+            with pyedflib.EdfReader(self.edf_data_file) as f:
+                self.assertEqual(f.getPatientName(), expected)
+                self.assertEqual(f.getTransducer(0), expected)
+
+        # the micro sign and the Greek letter mu
+        for dimension in ["\u00b5V", "\u03bcV", "uV"]:
+            with pyedflib.EdfWriter(self.edf_data_file, 1, file_type=pyedflib.FILETYPE_EDFPLUS) as f:
+                f.setSignalHeader(0, {**self.ch_info_edf, "dimension": dimension})
+                f.writeSamples([np.zeros(200)])
+            with pyedflib.EdfReader(self.edf_data_file) as f:
+                self.assertEqual(f.getPhysicalDimension(0), "uV")
+
     def test_find_record_duration(self):
         """check that _calculate_record_duration finds optimal values"""
         freqs = np.arange(10)
