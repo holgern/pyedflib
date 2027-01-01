@@ -1368,6 +1368,23 @@ class TestEdfWriter(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     f.setDatarecordDuration(record_duration)
 
+    def test_long_annotations(self):
+        """annotations are cut off after 40 bytes, with a warning and not inside of a character"""
+        texts = ["a" * 40, "a" * 41, "中文测试八个字中文测试八个字", "ä" * 20, "a" + "ä" * 20]
+        expected = ["a" * 40, "a" * 40, "中文测试八个字中文测试八个", "ä" * 20, "a" + "ä" * 19]
+        with pyedflib.EdfWriter(self.edf_data_file, 1, file_type=pyedflib.FILETYPE_EDFPLUS) as f:
+            f.setSignalHeader(0, self.ch_info_edf)
+            f.writeSamples([np.zeros(1000)])
+            for i, (text, short) in enumerate(zip(texts, expected)):
+                with warnings.catch_warnings(record=True) as w:
+                    warnings.simplefilter("always")
+                    self.assertEqual(f.writeAnnotation(i, -1, text), 0)
+                self.assertEqual(len(w), int(text != short), text)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            with pyedflib.EdfReader(self.edf_data_file) as f:
+                self.assertEqual(f.readAnnotations()[2].tolist(), expected)
+
     def test_write_annotations_utf8(self):
         """properly test for UTF8 writing of characters, not just umlauts"""
 
