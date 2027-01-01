@@ -41,6 +41,8 @@
 
 #include "edflib.h"
 
+#include <limits.h>
+
 
 #define EDFLIB_VERSION  (117)
 #define EDFLIB_MAXFILES  (64)
@@ -634,7 +636,17 @@ int edfclose_file(int handle)
         str[p++] =  0;
       }
 
-      n = edflib_snprint_ll_number_nonlocalized(str + p, annot2->onset / 10000LL, 0, 1, (EDFLIB_ANNOTATION_BYTES * 2) - p);
+      if(annot2->onset < 0LL)  /* print the sign here, it would be lost between 0 and -1 second */
+      {
+        str[p++] = '-';
+        annot2->onset = -annot2->onset;
+      }
+      else
+      {
+        str[p++] = '+';
+      }
+
+      n = edflib_snprint_ll_number_nonlocalized(str + p, annot2->onset / 10000LL, 0, 0, (EDFLIB_ANNOTATION_BYTES * 2) - p);
       p += n;
       if(annot2->onset % 10000LL)
       {
@@ -6525,7 +6537,7 @@ int edfwrite_annotation_utf8(int handle, long long onset, long long duration, co
     return -1;
   }
 
-  if(onset<0LL)
+  if(onset==LLONG_MIN)  /* what NaN and infinity usually become as an integer */
   {
     return -1;
   }
@@ -6597,7 +6609,7 @@ int edfwrite_annotation_latin1(int handle, long long onset, long long duration, 
     return -1;
   }
 
-  if(onset<0LL)
+  if(onset==LLONG_MIN)  /* what NaN and infinity usually become as an integer */
   {
     return -1;
   }

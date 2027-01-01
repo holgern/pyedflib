@@ -300,6 +300,42 @@ class TestEdfWriter(unittest.TestCase):
         np.testing.assert_almost_equal(ann_duration[3], -1)
         np.testing.assert_equal(ann_text[3][0:12], "annotation4_")
 
+    def test_annotation_before_recording_start(self):
+        # EDF+ allows events that begin before the recording does
+        onsets = [-2, -1.25, -0.5, -0.0001, 0, 1.5]
+        for str_format in ["utf_8", "latin_1"]:
+            for microsecond in [0, 750000]:
+                with self.subTest(str_format=str_format, microsecond=microsecond):
+                    with pyedflib.EdfWriter(
+                        self.bdfplus_data_file, 1, file_type=pyedflib.FILETYPE_BDFPLUS
+                    ) as f:
+                        f.setSignalHeader(0, self.ch_info_bdf)
+                        f.setStartdatetime(datetime(2025, 1, 1, 22, 0, 0, microsecond))
+                        for _ in onsets:
+                            f.writePhysicalSamples(np.ones(100) * 0.1)
+                        for onset in onsets:
+                            res = f.writeAnnotation(onset, 12.5, f"onset {onset}", str_format=str_format)
+                            self.assertEqual(res, 0)
+
+                    with pyedflib.EdfReader(self.bdfplus_data_file) as f:
+                        ann_time, ann_duration, ann_text = f.readAnnotations()
+                    np.testing.assert_allclose(ann_time, onsets, atol=1e-7)
+                    np.testing.assert_allclose(ann_duration, 12.5)
+                    self.assertEqual(list(ann_text), [f"onset {onset}" for onset in onsets])
+
+    def test_annotation_invalid_onset(self):
+        # NaN and infinity usually become the lowest int64, writing it makes the file unreadable
+        lowest = np.iinfo(np.int64).min
+        with pyedflib.EdfWriter(self.bdfplus_data_file, 1, file_type=pyedflib.FILETYPE_BDFPLUS) as f:
+            f.setSignalHeader(0, self.ch_info_bdf)
+            f.writePhysicalSamples(np.ones(100) * 0.1)
+            for str_format in ["utf_8", "latin_1"]:
+                self.assertEqual(f.writeAnnotation(lowest / 10000, -1, "invalid", str_format=str_format), -1)
+            f.writeAnnotation(0.5, -1, "valid")
+
+        with pyedflib.EdfReader(self.bdfplus_data_file) as f:
+            self.assertEqual(list(f.readAnnotations()[2]), ["valid"])
+
     def test_EdfWriter_BDFplus(self):
         f = pyedflib.EdfWriter(self.bdfplus_data_file, 2, file_type=pyedflib.FILETYPE_BDFPLUS)
         f.setSignalHeader(0, self.ch_info_bdf)
