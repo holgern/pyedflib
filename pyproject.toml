@@ -61,6 +61,15 @@ test = [
     "ruff",
     "tqdm",
 ]
+# other EDF packages, only needed for pyedflib/tests/compatibility
+compatibility = [
+    "EDFlib-Python",
+    "edfio",
+    "edfplus; python_version >= '3.14'",
+    "mne",
+    "pytest",
+    "wfdb",
+]
 docs = [
     "numpydoc",
     "sphinx",
