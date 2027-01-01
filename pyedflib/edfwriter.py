@@ -226,6 +226,9 @@ def _calculate_record_duration(freqs, max_str_len=8, max_val=60):
       * freq * X is an integer (or freq is zero / already integer)
       * len(str(X).rstrip('0').rstrip('.')) <= max_str_len
 
+    If there is none, the smallest duration in full seconds is used that changes
+    the frequencies by less than 0.001 %, or else the one with the smallest change.
+
     Returns:
         float: A suitable multiplier X.
     Raises:
@@ -287,14 +290,30 @@ def _calculate_record_duration(freqs, max_str_len=8, max_val=60):
 
     divisors = all_divisors(gcd_val)
 
+    def max_change(duration):
+        """largest relative change of a frequency, if this record duration is written"""
+        # edflib stores multiples of 10 us, or of 1 us below 10 ms
+        stored = round(duration, 6 if duration < 0.01 else 5)
+        return max(abs(round(f * duration) / stored / f - 1) for f in freqs if f != 0.0)
+
     # For each divisor d, form X = L / d and see if it's <= max_val and short enough
+    candidates = []
     for d in divisors:
         candidate = L / d
         if candidate <= max_val:
             # Build a short string
             c_str = f"{candidate:f}".rstrip("0").rstrip(".")
             if len(c_str) <= max_str_len:
-                return float(candidate)
+                # the integral frequencies were ignored above, and the duration is rounded
+                if max_change(candidate) < 1e-6:
+                    return float(candidate)
+                candidates.append(candidate)
+
+    if candidates:
+        for duration in range(1, max_val + 1):
+            if max_change(duration) < 1e-5:
+                return float(duration)
+        return float(min([*candidates, *range(1, max_val + 1)], key=max_change))
 
     raise ValueError(
         f"No suitable record_duration (≤ {max_val}) found with ≤ {max_str_len} ASCII chars "

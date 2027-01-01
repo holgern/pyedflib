@@ -1321,6 +1321,22 @@ class TestEdfWriter(unittest.TestCase):
             duration = _calculate_record_duration(freqs)
             assert duration == 1
 
+    def test_find_record_duration_inexact(self):
+        """if there is no exact record duration, all frequencies must be as close as possible"""
+        for freqs in [[173.61, 1], [173.61, 1, 256], [199.97], [1.024, 1], [128.01, 1], [511.999, 1]]:
+            duration = _calculate_record_duration(freqs)
+            assert 0 < duration <= 60
+            for freq in freqs:
+                np.testing.assert_allclose(round(freq * duration) / round(duration, 5), freq, rtol=5e-4)
+
+        signals = [np.arange(freq * 60) % 100 for freq in (100, 1)]
+        with pyedflib.EdfWriter(self.edf_data_file, 2, file_type=pyedflib.FILETYPE_EDFPLUS) as f:
+            for i, freq in enumerate([173.61, 1]):
+                f.setSignalHeader(i, dict(self.ch_info_edf, sample_frequency=freq, physical_max=100))
+            f.writeSamples(signals)
+        with pyedflib.EdfReader(self.edf_data_file) as f:
+            np.testing.assert_allclose(f.getSampleFrequencies(), [173.61, 1], rtol=1e-5)
+
     def test_record_durations(self):
         """use different record durations and look in the raw header if all seems right"""
         for record_duration in [0.000001, 0.0001, 0.009999, 0.001, 0.01, 0.1, 1, 10, 60]:
