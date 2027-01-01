@@ -520,26 +520,26 @@ def write_edf(
                 f"digital_max is {dmax}, but signal_max is {sig.max()} for channel {label}"
             )
             assert pmin != pmax, f"physical_min {pmin} should be different from physical_max {pmax}"
-        else:  # only warning if difference is larger than the rounding error (which is quite large as edf scales data between phys_min and phys_max using -dig_min and +dig_max)
-            edf_accuracy = min([sig.max() / dmax, sig.min() / dmin])
-            if abs(pmin - sig.min()) < edf_accuracy:
-                warnings.warn(
-                    f"phys_min is {pmin}, but signal_min is {sig.min()} for channel {label}",
-                    category=UserWarning,
+        else:
+            # physical_min is larger than physical_max if the channel has a negative gain
+            (low, low_name), (high, high_name) = sorted(
+                [(float(pmin), "phys_min"), (float(pmax), "phys_max")]
+            )
+            # The signal can exceed the limits by a rounding error, for example if it
+            # has been read from an EDF file. Only warn if this is at most one digital step.
+            if dmin >= dmax:
+                raise ValueError(
+                    f"digital_min {dmin} must be smaller than digital_max {dmax} for channel {label}"
                 )
-            else:  # difference is > edf_accuracy
-                assert pmin <= sig.min(), (
-                    f"phys_min is {pmin}, but signal_min is {sig.min()} for channel {label}"
-                )
-            if abs(sig.max() - pmax) < edf_accuracy:
-                warnings.warn(
-                    f"phys_max is {pmax}, but signal_max is {sig.max()} for channel {label}",
-                    category=UserWarning,
-                )
-            else:
-                assert pmax >= sig.max(), (
-                    f"phys_max is {pmax}, but signal_max is {sig.max()} for channel {label}"
-                )
+            edf_accuracy = (high - low) / (float(dmax) - float(dmin))
+            msg_low = f"{low_name} is {low}, but signal_min is {sig.min()} for channel {label}"
+            msg_high = f"{high_name} is {high}, but signal_max is {sig.max()} for channel {label}"
+            assert low - edf_accuracy <= sig.min(), msg_low
+            assert high + edf_accuracy >= sig.max(), msg_high
+            if sig.min() < low:
+                warnings.warn(msg_low, category=UserWarning)
+            if sig.max() > high:
+                warnings.warn(msg_high, category=UserWarning)
 
     # get annotations, in format [[timepoint, duration, description], [...]]
     annotations = header.get("annotations", [])

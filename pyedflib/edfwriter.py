@@ -1109,7 +1109,8 @@ class EdfWriter:
             return self._last_sample[i]
         pad_value = self.pad_with
         lim = ("digital_min", "digital_max") if digital else ("physical_min", "physical_max")
-        low, high = self.channels[i][lim[0]], self.channels[i][lim[1]]
+        # physical_min is larger than physical_max if the channel has a negative gain
+        low, high = sorted((self.channels[i][lim[0]], self.channels[i][lim[1]]))  # type: ignore[type-var]
         if not low <= pad_value <= high:  # type: ignore[operator]
             warnings.warn(
                 f"pad_with={pad_value} is outside the range of "
