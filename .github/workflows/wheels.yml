@@ -39,8 +39,12 @@ jobs:
     name: Build wheels on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
+      # Let the other platforms finish if one of them fails
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Docker on ubuntu-26.04 breaks networking in i686 containers, see
+        # https://github.com/actions/runner-images/issues/15312
+        os: [ubuntu-24.04, windows-latest, macos-latest]
     steps:
       - uses: actions/checkout@v7
 
