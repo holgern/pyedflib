@@ -85,9 +85,7 @@ def _parse_date(string: str) -> datetime:
         return dateparser.parse(string)
 
 
-def dig2phys(
-    signal: np.ndarray | int, dmin: int, dmax: int, pmin: float, pmax: float
-) -> np.ndarray | float:
+def dig2phys(signal: np.ndarray | int, dmin: int, dmax: int, pmin: float, pmax: float) -> np.ndarray | float:
     """
     converts digital edf values to physical values
 
@@ -116,9 +114,7 @@ def dig2phys(
     return physical
 
 
-def phys2dig(
-    signal: np.ndarray | int, dmin: int, dmax: int, pmin: float, pmax: float
-) -> np.ndarray | int:
+def phys2dig(signal: np.ndarray | int, dmin: int, dmax: int, pmin: float, pmax: float) -> np.ndarray | int:
     """
     converts physical values to digital values
 
@@ -792,7 +788,10 @@ def drop_channels(
         raise ValueError
 
     signals, signal_headers, header = read_edf(
-        edf_source, ch_nrs=load_channels, digital=True, verbose=verbose  # type: ignore[arg-type]
+        edf_source,
+        ch_nrs=load_channels,
+        digital=True,
+        verbose=verbose,  # type: ignore[arg-type]
     )
 
     write_edf(edf_target, signals, signal_headers, header, digital=True)
